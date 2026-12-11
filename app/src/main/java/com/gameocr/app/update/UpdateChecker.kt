@@ -43,7 +43,7 @@ class UpdateChecker @Inject constructor(
                 val parsed = json.decodeFromString(GithubRelease.serializer(), body)
                 val latestVersion = stripV(parsed.tagName)
                 val currentVersion = BuildConfig.VERSION_NAME
-                val hasUpdate = compareSemver(latestVersion, currentVersion) > 0
+                val hasUpdate = isNewerUpstreamRelease(latestVersion, currentVersion)
                 val apkUrl = parsed.assets
                     .firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
                     ?.browserDownloadUrl
@@ -62,23 +62,6 @@ class UpdateChecker @Inject constructor(
     private fun stripV(tag: String): String =
         if (tag.startsWith("v", ignoreCase = true)) tag.substring(1) else tag
 
-    /**
-     * 简化 semver 比较：把 "0.2.0" / "1.10.3" 等按 . 分段比整数。
-     * 不支持 -alpha / -rc 等后缀（项目目前没用），有后缀时降级到字符串比较。
-     */
-    private fun compareSemver(a: String, b: String): Int {
-        val partsA = a.split('.').mapNotNull { it.toIntOrNull() }
-        val partsB = b.split('.').mapNotNull { it.toIntOrNull() }
-        if (partsA.isEmpty() || partsB.isEmpty()) return a.compareTo(b)
-        val len = maxOf(partsA.size, partsB.size)
-        for (i in 0 until len) {
-            val ai = partsA.getOrElse(i) { 0 }
-            val bi = partsB.getOrElse(i) { 0 }
-            if (ai != bi) return ai - bi
-        }
-        return 0
-    }
-
     companion object {
         // 主仓库 owner/repo —— 与 README badge URL 一致
         private const val LATEST_RELEASE_URL =
@@ -86,6 +69,23 @@ class UpdateChecker @Inject constructor(
         const val RELEASE_PAGE_URL =
             "https://github.com/ciddwd/overlay-translator/releases/latest"
     }
+}
+
+/** The fork's build suffix identifies a local build of the same upstream version. */
+internal fun isNewerUpstreamRelease(latestVersion: String, currentVersion: String): Boolean {
+    fun numericVersion(version: String): List<Int>? {
+        val baseVersion = version.substringBefore('-').substringBefore('+')
+        return baseVersion.split('.').map { it.toIntOrNull()?.takeIf { part -> part >= 0 } ?: return null }
+    }
+
+    val latest = numericVersion(latestVersion) ?: return false
+    val current = numericVersion(currentVersion) ?: return false
+    for (i in 0 until maxOf(latest.size, current.size)) {
+        val latestPart = latest.getOrElse(i) { 0 }
+        val currentPart = current.getOrElse(i) { 0 }
+        if (latestPart != currentPart) return latestPart > currentPart
+    }
+    return false
 }
 
 /** API 调用结果 —— 给 UI 层用。 */
