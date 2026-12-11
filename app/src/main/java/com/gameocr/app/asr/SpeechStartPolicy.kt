@@ -53,7 +53,7 @@ internal object SpeechStartPolicy {
         val language = AsrLanguagePolicy.effective(settings.asrEngine, settings.asrLanguage, settings.asrCloudModel, settings.asrCloudProvider, settings.asrCloudConnections).code
         val hintKey = if (com.gameocr.app.data.AsrHintPolicy.capabilities(settings).available)
             ":${settings.asrHints.hashCode()}:${settings.foregroundAppDetectionMode}" else ""
-        val segmentation = AsrSegmentationPolicy.durations(settings)?.let { ":${it.pauseMs}:${it.maxSpeechMs}:${it.vadThreshold}" }.orEmpty() + hintKey
+        val segmentation = AsrSegmentationPolicy.durations(settings)?.let { ":${it.pauseMs}:${it.maxSpeechMs}:${it.vadThreshold}:${it.inputGain}" }.orEmpty() + hintKey
         if (settings.asrEngine.isCloud && settings.asrCloudProvider != AsrCloudProvider.ALIYUN) {
             val connection = settings.asrCloudConnections
             val selected = when (settings.asrCloudProvider) {

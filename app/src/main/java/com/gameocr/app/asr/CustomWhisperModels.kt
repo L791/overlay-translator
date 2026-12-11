@@ -169,7 +169,7 @@ class CustomWhisperModels @Inject constructor(
         if (bytes < 300_000_000L) return
         val info = ActivityManager.MemoryInfo()
         context.getSystemService(ActivityManager::class.java).getMemoryInfo(info)
-        check(!info.lowMemory && info.availMem - info.threshold >= bytes * 2 + 256_000_000L) {
+        check(!info.lowMemory && info.availMem - info.threshold >= bytes * 3 + 256_000_000L) {
             "Available RAM is too low for this model. Close other apps or select a smaller model."
         }
     }

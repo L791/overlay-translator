@@ -61,6 +61,21 @@ class ThaiLiveAsrTest {
         assertFalse(SettingsFieldPolicy.encodePortable(custom).containsKey("asrCustomWhisperId"))
     }
 
+    @Test fun quietAudioGainKeepsSilenceAndCapsPeaks() {
+        assertArrayEquals(floatArrayOf(0f, 0f), AsrVadPolicy.amplify(floatArrayOf(0f, 0f), 8), 0f)
+        assertArrayEquals(floatArrayOf(0.04f, -0.08f), AsrVadPolicy.amplify(floatArrayOf(0.01f, -0.02f), 4), 0.0001f)
+        assertArrayEquals(floatArrayOf(0.5f, -1f), AsrVadPolicy.amplify(floatArrayOf(0.4f, -0.8f), 8), 0.0001f)
+    }
+
+    @Test fun thaiFastConformerUsesTheThaiOnlyTransducerRoute() {
+        val settings = Settings(asrEngine = AsrEngineKind.TYPHOON_THAI, asrLanguage = AsrLanguage.EN)
+        assertEquals(AsrLanguage.TH, settings.recognitionLanguage())
+        val model = checkNotNull(AsrModelId.forSettings(settings.asrEngine, settings.asrWhisperVariant))
+        assertEquals(AsrModelId.TYPHOON_THAI, model)
+        assertEquals(listOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt"),
+            model.files.map { it.name })
+    }
+
     @Test fun repeatedSubtitlesRequireAFullLongLineAndARecentEndpoint() {
         val phrase = "สวัสดีครับทุกคน"
         assertTrue(SpeechTextPolicy.isNearbyDuplicate(phrase, phrase, 16_000))

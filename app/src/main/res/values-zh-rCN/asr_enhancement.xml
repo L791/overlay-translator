@@ -38,4 +38,6 @@
     <string name="asr_thai_live">泰语实时</string>
     <string name="asr_thai_accurate">泰语高精度</string>
     <string name="asr_vad_threshold">人声检测阈值 %1$.2f</string>
+    <string name="asr_input_gain">语音输入增益</string>
+    <string name="asr_input_gain_factor">%1$d×</string>
 </resources>

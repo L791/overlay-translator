@@ -27,11 +27,12 @@ internal object HttpAsrPolicy {
 
 internal class HttpSileroSegmenter(assets: AssetManager, durations: AsrSegmentDurations) : HttpAsrSegmenter {
     private val vad = Vad(assetManager = assets, config = HttpAsrPolicy.vadConfig(durations))
+    private val inputGain = durations.normalized().inputGain
     private var samplesAccepted = 0L
 
     override fun accept(samples: FloatArray): List<ByteArray> {
         samplesAccepted += samples.size
-        vad.acceptWaveform(samples)
+        vad.acceptWaveform(AsrVadPolicy.amplify(samples, inputGain))
         return drain()
     }
 

@@ -38,4 +38,6 @@
     <string name="asr_thai_live">Thai live</string>
     <string name="asr_thai_accurate">Thai accuracy</string>
     <string name="asr_vad_threshold">VAD threshold %1$.2f</string>
+    <string name="asr_input_gain">Speech input gain</string>
+    <string name="asr_input_gain_factor">%1$d×</string>
 </resources>

@@ -673,6 +673,16 @@ private fun SegmentationRows(settings: Settings, profile: AsrSegmentationProfile
                 }) { Text(stringResource(label)) }
             }
         }
+        SettingsOptionDropdown(
+            label = stringResource(R.string.asr_input_gain),
+            value = durations.inputGain,
+            options = listOf(1, 2, 4, 8),
+            optionLabel = { stringResource(R.string.asr_input_gain_factor, it) },
+            onValueChange = { gain -> save {
+                it.copy(asrSegmentation = it.asrSegmentation.withProfile(profile,
+                    it.asrSegmentation.forProfile(profile).copy(inputGain = gain)))
+            } },
+        )
     }
     if (profile != AsrSegmentationProfile.ZIPFORMER) {
         var threshold by remember(durations.vadThreshold) { mutableFloatStateOf(durations.vadThreshold) }

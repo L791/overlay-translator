@@ -8,16 +8,18 @@ data class AsrSegmentDurations(
     val pauseMs: Int = 350,
     val maxSpeechMs: Int = 6000,
     val vadThreshold: Float = 0.5f,
+    val inputGain: Int = 1,
 ) {
     fun normalized() = copy(
         pauseMs = pauseMs.coerceIn(MIN_PAUSE_MS, MAX_PAUSE_MS),
         maxSpeechMs = maxSpeechMs.coerceIn(MIN_SPEECH_MS, MAX_SPEECH_MS),
         vadThreshold = if (vadThreshold.isFinite()) vadThreshold.coerceIn(0.25f, 0.85f) else 0.5f,
+        inputGain = inputGain.coerceIn(1, 8),
     )
 
     companion object {
-        val THAI_LIVE = AsrSegmentDurations(pauseMs = 440, maxSpeechMs = 5500, vadThreshold = 0.55f)
-        val THAI_ACCURATE = AsrSegmentDurations(pauseMs = 700, maxSpeechMs = 11000, vadThreshold = 0.5f)
+        val THAI_LIVE = AsrSegmentDurations(pauseMs = 550, maxSpeechMs = 5500, vadThreshold = 0.30f, inputGain = 4)
+        val THAI_ACCURATE = AsrSegmentDurations(pauseMs = 700, maxSpeechMs = 11000, vadThreshold = 0.45f, inputGain = 8)
 
         const val MIN_PAUSE_MS = 200
         const val MAX_PAUSE_MS = 2000

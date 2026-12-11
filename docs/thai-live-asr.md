@@ -5,9 +5,9 @@
 ## 小米 14 Pro 起步设置
 
 1. 在「设置 → 语音识别」选择 **Typhoon Thai → Typhoon Thai FastConformer INT8**，点击自动下载。模型为独立下载，安装包里不含权重。
-2. 在识别语言中选择 **泰语**，或从高级设置点「泰语实时」。该预设使用 440 ms 静音、5.5 秒分段上限和 0.55 人声检测阈值。「泰语高精度」将这三个值改为 700 ms、11 秒、0.50，以保留更多连续语音。两个按钮都固定泰语，模型可以独立切换。
+2. 在识别语言中选择 **泰语**，或从高级设置点「泰语实时」。该预设使用 550 ms 静音、5.5 秒分段上限、0.30 人声检测阈值和 4× 峰值限制增益。「泰语高精度」使用 700 ms、11 秒、0.45 和 8×，以保留更多连续且音量偏轻的语音。两个按钮都固定泰语，模型可以独立切换。
 3. 保持常用的 **Hy-MT2-1.8B** 翻译设置。语音路径在固定泰语时将泰语作为翻译源语言，屏幕 OCR 继续使用原有语言设置。先用「语音识别测试台」分别检查原文和译文，再在悬浮球开启视频实时翻译。
-4. 检测不到声量较轻的句首时，可以小幅调低人声检测阈值。背景音乐或笑声频繁触发时，可小幅调高。增大静音时长会增加句子结束到字幕出现的延迟。
+4. 检测不到声量较轻的句首时，可以小幅调低人声检测阈值。背景音乐或笑声频繁触发时，可小幅调高阈值，并降低输入增益。增大静音时长会增加句子结束到字幕出现的延迟。
 5. 在测试台用同一个有真实多人对话的直播片段对比 Typhoon Thai 和 Typhoon Whisper Turbo，重点看原文、人名和识别耗时。模型内存会与 OCR、翻译和直播应用共享。系统提示内存不足时，可切回 Typhoon Thai，或让电脑负责识别。
 
 测试台支持最多 30 秒的麦克风录音和最多 60 秒的本地音频。优先使用 16-bit PCM WAV，也可用设备解码器支持的 AAC、MP3 等音频。总延迟为开始准备识别到翻译完成的耗时，录音和音频文件解码时间单独在界面状态中显示。测试会使用当前选择的翻译引擎生成简体中文。
@@ -38,7 +38,7 @@
 | Whisper tiny / base | 原有本地 | MIT，sherpa ONNX INT8，约 98 / 153 MiB | OpenAI FLEURS 泰语表中 58.8 / 38.2。可用于对延迟敏感的快速比较。 |
 | Whisper Small 多语种 | 本地预置下载 | MIT，[sherpa ONNX INT8](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small)，358.1 MiB | OpenAI FLEURS 泰语 21.9。新增通用 Whisper 中体积最小，可对比多语言内容。 |
 | Whisper Medium 多语种 | 本地预置下载 | MIT，[sherpa ONNX INT8](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-medium)，902.2 MiB | OpenAI FLEURS 泰语 15.4。录音测试台比较后再用于直播。 |
-| Whisper Large-v3 | 本地预置下载 | MIT，[sherpa ONNX INT8](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-large-v3)，1,693.6 MiB | 原模型 FLEURS 泰语图表约 8.4。当前下载组只用独立 INT8 两张图，建议优先在电脑上跑。 |
+| Whisper Large-v3 | 本地预置下载 | MIT，[sherpa ONNX INT8](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-large-v3)，1,693.5 MiB | 原模型 FLEURS 泰语图表约 8.4。当前下载组只用独立 INT8 两张图，建议优先在电脑上跑。 |
 | Whisper Large-v3-Turbo | 本地预置下载 | MIT，[sherpa ONNX INT8](https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo)，988.6 MiB | [Lomasub 的三数据集评测](https://huggingface.co/lomasub/lomasub-open)给出 FLEURS 9.79、TVSpeech 15.40、GigaSpeech2 20.02 CER。其解码层数少于 Large-v3，编码器仍占约 644 MiB。 |
 | 泰语微调 Whisper（Typhoon Medium / Large-v3、Thonburian 等） | 合规 sherpa 导出可尝试自定义导入。原始权重由电脑后端处理 | [Typhoon Medium](https://huggingface.co/typhoon-ai/typhoon-whisper-medium) 与 [Large-v3](https://huggingface.co/typhoon-ai/typhoon-whisper-large-v3) 标注 MIT，发布方另列使用条款。原始 Transformers / Safetensors，转换后视具体导出决定 | Typhoon Medium 模型卡报告 TVSpeech 7.50 CER。发布结果、热词机制及量化精度随模型而异。当前未预置或验证这些导出。 |
 | VISAI OpenSpeech | 电脑可运行，需 HTTP 转写适配；未接入安卓本地 | CC BY-SA 4.0，[自定义 FastConformer/CTC/注意力 ONNX FP32](https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview)，流式 encoder 单件约 1.05 GB | [公开排行榜](https://paxalabs.com/models/paxa-poopeyasr)上的离线 FLEURS 6.62、TVSpeech 4.67 CER。流式版本有 CTC 词提升，需实现输入特征、缓存和对应的解码协议。 |

@@ -117,6 +117,7 @@ internal object SpeechEngineFactory {
                         partials = null,
                         filterHallucination = false,
                         normalizeThaiSaraAm = true,
+                        inputGain = durations.normalized().inputGain,
                         sink = sink,
                         metrics = metrics,
                     )
@@ -184,6 +185,7 @@ internal object SpeechEngineFactory {
                 maxOpenSamples = AsrVadPolicy.openBufferSamples(durations),
                 partials = null,
                 filterHallucination = true,
+                inputGain = durations.normalized().inputGain,
                 sink = sink,
                 metrics = metrics,
             )
@@ -212,6 +214,7 @@ internal class VadOfflineEngine(
     private val metrics: SpeechMetrics?,
     maxOpenSamples: Int,
     private val normalizeThaiSaraAm: Boolean = false,
+    private val inputGain: Int = 1,
 ) : SpeechEngine {
     private val open = SampleBuffer(maxSamples = maxOpenSamples)
     private val preRoll = SampleBuffer(maxSamples = PRE_ROLL_SAMPLES)
@@ -225,14 +228,15 @@ internal class VadOfflineEngine(
     override fun accept(samples: FloatArray, backlogSamples: Int) {
         if (samples.isEmpty()) return
         receivedSamples += samples.size
-        vad.acceptWaveform(samples)
+        val audio = AsrVadPolicy.amplify(samples, inputGain)
+        vad.acceptWaveform(audio)
         val speaking = vad.isSpeechDetected()
         if (speaking) {
             if (open.size == 0) open.append(preRoll.toArray())
-            open.append(samples)
+            open.append(audio)
             samplesSincePartial += samples.size
         } else {
-            preRoll.append(samples)
+            preRoll.append(audio)
         }
         drain()
         val policy = partials ?: return
