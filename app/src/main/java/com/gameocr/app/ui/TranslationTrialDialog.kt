@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,7 +28,18 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun TranslationTrialDialog(settings: Settings, viewModel: SettingsViewModel, onDismiss: () -> Unit) {
+internal fun TranslationTrialControl(settings: () -> Settings, viewModel: SettingsViewModel) {
+    var showDialog by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = { showDialog = true }) {
+        Text(stringResource(R.string.translation_trial_title))
+    }
+    if (showDialog) {
+        TranslationTrialDialog(settings(), viewModel) { showDialog = false }
+    }
+}
+
+@Composable
+private fun TranslationTrialDialog(settings: Settings, viewModel: SettingsViewModel, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val imageOnly = settings.translatorEngine == TranslatorEngine.YOUDAO_PICTRANS
     var source by remember { mutableStateOf("") }

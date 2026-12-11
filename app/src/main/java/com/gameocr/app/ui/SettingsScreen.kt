@@ -1463,8 +1463,6 @@ fun SettingsScreen(
     // 从完整持久化快照起步，再覆盖本页尚未保存的草稿值。不能从 Settings() 默认值起步，否则
     // 导出会把预设、固定语言、悬浮窗状态和本地 LLM 参数等非当前表单字段静默重置。
     // 类型转换跟 doSave 保持一致（textSize.toInt() / loopInterval.toLongOrNull() 等）。
-    var showTranslationTrial by remember { mutableStateOf(false) }
-
     fun buildSnapshot(): Settings = (initialSettings ?: Settings()).copy(
         asrCloudConnections = asrCredentialDraft?.applyTo(initialSettings ?: Settings())?.asrCloudConnections
             ?: initialSettings?.asrCloudConnections ?: com.gameocr.app.data.AsrCloudConnections(),
@@ -4597,12 +4595,7 @@ fun SettingsScreen(
                 // DeepL 是机器翻译 API，不读 prompt、也不走 SSE，隐藏避免误导。
                 }
                 }
-                OutlinedButton(onClick = { showTranslationTrial = true }) {
-                    Text(stringResource(R.string.translation_trial_title))
-                }
-                if (showTranslationTrial) {
-                    TranslationTrialDialog(buildSnapshot(), viewModel) { showTranslationTrial = false }
-                }
+                TranslationTrialControl(settings = ::buildSnapshot, viewModel = viewModel)
                 val onTogglePin: (String) -> Unit = { code ->
                     pinnedLanguages = if (pinnedLanguages.contains(code)) {
                         pinnedLanguages - code
