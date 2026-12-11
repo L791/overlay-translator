@@ -236,6 +236,7 @@ class SettingsRepository internal constructor(
         // 主球当前技能（FULL_SCREEN / WORD_SELECT）
         val FloatingSkillKey = stringPreferencesKey("floating_button_skill")
         val AsrEngine = stringPreferencesKey("asr_engine")
+        val AsrCustomWhisperId = stringPreferencesKey("asr_custom_whisper_id")
         val AsrWhisperVariant = stringPreferencesKey("asr_whisper_variant")
         val AsrCloudModel = stringPreferencesKey("asr_cloud_model")
         val AsrCloudProvider = stringPreferencesKey("asr_cloud_provider")
@@ -1075,6 +1076,7 @@ class SettingsRepository internal constructor(
             prefs[Keys.FloatingSkillKey] = next.floatingButtonSkill.name
             prefs[Keys.AsrEngine] = next.asrEngine.name
             prefs[Keys.AsrWhisperVariant] = next.asrWhisperVariant.name
+            prefs[Keys.AsrCustomWhisperId] = next.asrCustomWhisperId
             prefs[Keys.AsrCloudModel] = next.asrCloudModel.name
             prefs[Keys.AsrCloudProvider] = next.asrCloudProvider.name
             prefs.putSecure(Keys.AsrCloudConnections, json.encodeToString(next.asrCloudConnections))
@@ -1506,6 +1508,7 @@ class SettingsRepository internal constructor(
                 .getOrDefault(default.floatingButtonSkill),
             asrEngine = AsrEngineKind.entries.firstOrNull { it.name == this[Keys.AsrEngine] }
                 ?: default.asrEngine,
+            asrCustomWhisperId = this[Keys.AsrCustomWhisperId].orEmpty(),
             asrWhisperVariant = AsrWhisperVariant.entries.firstOrNull { it.name == this[Keys.AsrWhisperVariant] }
                 ?: default.asrWhisperVariant,
             asrCloudModel = AsrCloudModel.entries.firstOrNull { it.name == this[Keys.AsrCloudModel] }

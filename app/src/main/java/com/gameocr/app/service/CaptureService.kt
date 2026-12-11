@@ -124,7 +124,6 @@ import com.gameocr.app.data.InputTranslationDoubleAction
 import com.gameocr.app.tts.ttsFailureMessage
 import com.gameocr.app.overlay.FloatingButtonManager
 import com.gameocr.app.overlay.SpeechBallState
-import com.gameocr.app.asr.AsrModelId
 import com.gameocr.app.asr.AsrModelInstaller
 import com.gameocr.app.asr.SpeechCaptureRequestActivity
 import com.gameocr.app.asr.SpeechConsentResult
@@ -315,6 +314,7 @@ class CaptureService : Service() {
     @Inject lateinit var mangaOcrEngine: MangaOcrEngine
     @Inject lateinit var ttsEngine: TtsEngine
     @Inject lateinit var asrModelInstaller: AsrModelInstaller
+    @Inject lateinit var customWhisperModels: com.gameocr.app.asr.CustomWhisperModels
     @Inject internal lateinit var asrHintResolver: com.gameocr.app.asr.AsrHintResolver
     @Inject lateinit var speechPermissionPreparer: com.gameocr.app.asr.SpeechPermissionPreparer
     @Inject lateinit var okHttpClient: okhttp3.OkHttpClient
@@ -1659,10 +1659,9 @@ class CaptureService : Service() {
             var handedOff = false
             try {
                 val settings = settingsRepository.get()
-                val model = AsrModelId.forSettings(settings.asrEngine, settings.asrWhisperVariant)
                 // Model or cloud configuration first: no permission prompt for a session that cannot run.
                 val block = com.gameocr.app.asr.SpeechStartPolicy.blockReason(
-                    settings, model?.let { asrModelInstaller.checkInstalled(it) != null },
+                    settings, customWhisperModels.installed(settings, asrModelInstaller),
                 )
                 if (block != null) {
                     showSpeechNotice(block.message)
@@ -1834,6 +1833,7 @@ class CaptureService : Service() {
             scope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
             assets = assets,
             installer = asrModelInstaller,
+            customModels = customWhisperModels,
             httpClient = okHttpClient,
             settings = { settingsRepository.get() },
             isOwnAudioPlaying = {
@@ -1857,6 +1857,13 @@ class CaptureService : Service() {
                 }
 
                 override fun onNotice(message: Int) = showSpeechNotice(message)
+
+                override fun onModelLoadError(detail: String) {
+                    mainScope.launch {
+                        overlay?.showInfoHint(getString(R.string.asr_error_model_load_failed) + "\n" + detail,
+                            durationMs = 6000L, maxLines = 5)
+                    }
+                }
             },
         )
         speechController = controller

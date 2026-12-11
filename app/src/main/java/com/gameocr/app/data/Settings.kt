@@ -342,6 +342,7 @@ data class Settings(
     val floatingButtonSkill: FloatingSkill = FloatingSkill.FULL_SCREEN,
     val asrEngine: AsrEngineKind = AsrEngineKind.SENSE_VOICE,
     val asrWhisperVariant: AsrWhisperVariant = AsrWhisperVariant.TINY,
+    val asrCustomWhisperId: String = "",
     val asrCloudModel: AsrCloudModel = AsrCloudModel.PARAFORMER,
     val asrCloudProvider: AsrCloudProvider = AsrCloudProvider.ALIYUN,
     val asrCloudConnections: AsrCloudConnections = AsrCloudConnections(),

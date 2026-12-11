@@ -17,7 +17,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Speech recognition: required by AudioPlaybackCapture for other apps' playback audio.
-         The microphone is never recorded; capture runs under the mediaProjection service type. -->
+         Live playback uses mediaProjection; the foreground ASR test can use the microphone. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Gallery "Choose album" only; requested on first use after an explainer. Pick images and Choose folder need none. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
@@ -68,6 +68,11 @@
                 android:name="androidx.work.WorkManagerInitializer"
                 tools:node="remove" />
         </provider>
+
+        <service
+            android:name=".asr.WhisperProbeService"
+            android:exported="false"
+            android:process=":asr_probe" />
 
         <!-- 主界面 -->
         <activity

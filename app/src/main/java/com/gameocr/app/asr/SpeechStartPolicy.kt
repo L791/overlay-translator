@@ -40,7 +40,8 @@ internal object SpeechStartPolicy {
             AsrCloudProvider.TENCENT -> it.tencentAppId.trim().matches(Regex("[0-9]+")) &&
                 settings.tencentSecretId.isNotBlank() && settings.tencentSecretKey.isNotBlank()
             AsrCloudProvider.VOLCENGINE -> it.volcApiKey.isNotBlank()
-            AsrCloudProvider.OPENAI_COMPATIBLE -> it.openAiApiKey.isNotBlank() && it.openAiModel.isNotBlank() &&
+            AsrCloudProvider.OPENAI_COMPATIBLE -> (it.openAiTransport != com.gameocr.app.data.OpenAiAsrTransport.REALTIME_TRANSCRIPTION ||
+                it.openAiApiKey.isNotBlank()) && it.openAiModel.isNotBlank() &&
                 (if (it.openAiTransport == com.gameocr.app.data.OpenAiAsrTransport.REALTIME_TRANSCRIPTION)
                     OpenAiRealtimeAsrProtocol.endpoint(it.openAiBaseUrl) else OpenAiAsrProtocol.endpoint(it.openAiBaseUrl)) != null
         }
@@ -52,14 +53,14 @@ internal object SpeechStartPolicy {
         val language = AsrLanguagePolicy.effective(settings.asrEngine, settings.asrLanguage, settings.asrCloudModel, settings.asrCloudProvider, settings.asrCloudConnections).code
         val hintKey = if (com.gameocr.app.data.AsrHintPolicy.capabilities(settings).available)
             ":${settings.asrHints.hashCode()}:${settings.foregroundAppDetectionMode}" else ""
-        val segmentation = AsrSegmentationPolicy.durations(settings)?.let { ":${it.pauseMs}:${it.maxSpeechMs}" }.orEmpty() + hintKey
+        val segmentation = AsrSegmentationPolicy.durations(settings)?.let { ":${it.pauseMs}:${it.maxSpeechMs}:${it.vadThreshold}" }.orEmpty() + hintKey
         if (settings.asrEngine.isCloud && settings.asrCloudProvider != AsrCloudProvider.ALIYUN) {
             val connection = settings.asrCloudConnections
             val selected = when (settings.asrCloudProvider) {
                 AsrCloudProvider.TENCENT -> listOf(connection.tencentAppId.trim(), settings.tencentSecretId.trim(), settings.tencentSecretKey.trim(), connection.tencentModel.modelId,
                     if (connection.tencentModel.translatesSpeech) com.gameocr.app.data.TencentSpeechLanguagePolicy.target(settings.targetLang) else "")
                 AsrCloudProvider.VOLCENGINE -> listOf(connection.volcApiKey.trim(), connection.volcResource.resourceId)
-                AsrCloudProvider.OPENAI_COMPATIBLE -> listOf(connection.openAiBaseUrl.trim(), connection.openAiApiKey.trim(), connection.openAiModel.trim(), connection.openAiTransport.name)
+                AsrCloudProvider.OPENAI_COMPATIBLE -> listOf(connection.openAiBaseUrl.trim(), connection.openAiApiKey.trim(), connection.openAiModel.trim(), connection.openAiTransport.name, connection.httpTimeoutSeconds.toString())
                 else -> emptyList()
             }
             return "${settings.asrCloudProvider.name}:$language:${selected.hashCode()}$segmentation"
@@ -69,6 +70,7 @@ internal object SpeechStartPolicy {
         val cloudModel = if (settings.asrEngine.isCloud) ":${settings.asrCloudModel.modelId}" else ""
         val target = if (settings.asrEngine.isCloud && settings.asrCloudModel.translatesSpeech)
             ":${settings.targetLang.trim()}" else ""
-        return "${model?.name ?: settings.asrEngine.name}$cloudModel:$language$credential$target$segmentation"
+        val localModel = settings.customWhisperId ?: model?.name ?: settings.asrEngine.name
+        return "$localModel$cloudModel:$language$credential$target$segmentation"
     }
 }

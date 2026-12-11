@@ -295,6 +295,7 @@ object SettingsFieldPolicy {
         portable("floatingButtonSkill", R.string.settings_search_item_arc_menu_order),
         portable("asrEngine", R.string.settings_asr_title),
         portable("asrWhisperVariant", R.string.settings_asr_whisper_variant),
+        deviceLocal("asrCustomWhisperId"),
         portable("asrCloudModel", R.string.settings_asr_cloud_model),
         portable("asrCloudProvider", R.string.settings_asr_group_cloud),
         credential("asrCloudConnections", R.string.settings_asr_group_cloud),

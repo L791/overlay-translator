@@ -40,6 +40,10 @@ class GameOcrApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        // The probe only opens staged model files. Do not start a second DataStore writer.
+        val process = if (android.os.Build.VERSION.SDK_INT >= 28) getProcessName() else
+            runCatching { java.io.File("/proc/self/cmdline").readText().substringBefore(0.toChar()) }.getOrNull()
+        if (process?.endsWith(com.gameocr.app.asr.WhisperProbe.PROCESS_SUFFIX) == true) return
         // 仅 debug 包 plant DebugTree。release 包不打 logcat —— 避免线上日志泄漏；
         // 用户能在 app 内日志页（LogRepository）看到 OCR / 翻译关键信息已经够诊断。
         if (BuildConfig.DEBUG) {

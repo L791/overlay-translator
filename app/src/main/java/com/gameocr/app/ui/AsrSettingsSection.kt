@@ -49,6 +49,7 @@ import androidx.work.WorkInfo
 import com.gameocr.app.R
 import com.gameocr.app.asr.AsrImportResult
 import com.gameocr.app.asr.AsrModelId
+import com.gameocr.app.asr.customWhisperId
 import com.gameocr.app.data.AsrDisplayPolicy
 import com.gameocr.app.data.AsrCloudModel
 import com.gameocr.app.data.AsrCloudProvider
@@ -140,6 +141,13 @@ internal fun AsrSettingsSection(
     val connections = settings?.asrCloudConnections ?: com.gameocr.app.data.AsrCloudConnections()
     val language = AsrLanguagePolicy.effective(engine, settings?.asrLanguage ?: AsrLanguage.AUTO, cloudModel, provider, connections)
     val model = AsrModelId.forSettings(engine, variant)
+    val customId = settings?.customWhisperId
+    var manageCustom by remember { mutableStateOf(false) }
+    var showTrial by remember { mutableStateOf(false) }
+    var customName by remember(customId) { mutableStateOf<String?>(null) }
+    LaunchedEffect(customId) {
+        if (customId != null) customName = viewModel.customWhisperModels.list().firstOrNull { it.id == customId }?.name
+    }
 
     fun save(transform: (Settings) -> Settings) {
         val current = settings ?: return
@@ -172,6 +180,7 @@ internal fun AsrSettingsSection(
                 AsrEngineKind.SENSE_VOICE to "SenseVoice",
                 AsrEngineKind.ZIPFORMER to "Zipformer",
                 AsrEngineKind.WHISPER to "Whisper",
+                AsrEngineKind.TYPHOON_THAI to "Typhoon Thai",
             ).forEach { (option, label) ->
                 EngineChip(engine, option, label, enabled = settings != null) { picked ->
                     save { it.copy(asrEngine = picked) }
@@ -216,18 +225,31 @@ internal fun AsrSettingsSection(
             }
         }
 
-        if (model != null) {
+        if (engine == AsrEngineKind.WHISPER) {
+            SettingsOptionDropdown(
+                label = stringResource(R.string.settings_asr_whisper_variant),
+                value = if (customId != null) "" else variant.name,
+                options = listOf("") + AsrWhisperVariant.entries.map { it.name },
+                optionLabel = { option ->
+                    option.takeIf(String::isNotEmpty)?.let { AsrModelId.forSettings(AsrEngineKind.WHISPER, AsrWhisperVariant.valueOf(it))?.displayName }
+                        ?: (customName ?: stringResource(R.string.asr_custom_title))
+                },
+                onValueChange = { picked ->
+                    if (picked.isEmpty()) manageCustom = true
+                    else save { it.copy(asrWhisperVariant = AsrWhisperVariant.valueOf(picked), asrCustomWhisperId = "") }
+                },
+            )
+            OutlinedButton(onClick = { manageCustom = true }) { Text(stringResource(R.string.asr_custom_title)) }
+        }
+        if (model != null && customId == null) {
             OnDeviceModelSection(
                 model = model,
-                engine = engine,
-                variant = variant,
                 settings = settings,
                 viewModel = viewModel,
                 snackbarHostState = snackbarHostState,
                 requestModelDownload = requestModelDownload,
-                save = ::save,
             )
-        } else {
+        } else if (engine.isCloud) {
             CloudEngineSection(settings = settings, viewModel = viewModel, save = ::save, onCredentialsEdited = onCredentialsEdited)
         }
 
@@ -243,6 +265,10 @@ internal fun AsrSettingsSection(
                 optionLabel = { asrLanguageLabel(it) },
                 onValueChange = { picked -> save { it.copy(asrLanguage = picked) } },
             )
+        }
+        if (settings != null && (!engine.isCloud ||
+                provider == AsrCloudProvider.OPENAI_COMPATIBLE && connections.openAiTransport == OpenAiAsrTransport.HTTP_TRANSCRIPTION)) {
+            OutlinedButton(onClick = { showTrial = true }) { Text(stringResource(R.string.asr_trial_title)) }
         }
         HorizontalDivider()
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
@@ -264,18 +290,21 @@ internal fun AsrSettingsSection(
             MaxRecordsRow(settings = settings, save = ::save)
         }
     }
+    if (manageCustom) {
+        CustomAsrModelDialog(viewModel.customWhisperModels, customId, onSelect = { id ->
+            save { it.copy(asrCustomWhisperId = id, asrLanguage = if (id.isEmpty()) it.asrLanguage else AsrLanguage.TH) }
+        }, onDismiss = { manageCustom = false })
+    }
+    if (showTrial && settings != null) AsrTrialDialog(settings, viewModel.asrTrial) { showTrial = false }
 }
 
 @Composable
 private fun OnDeviceModelSection(
     model: AsrModelId,
-    engine: AsrEngineKind,
-    variant: AsrWhisperVariant,
     settings: Settings?,
     viewModel: SettingsViewModel,
     snackbarHostState: SnackbarHostState,
     requestModelDownload: (label: String, onConfirmed: () -> Unit) -> Unit,
-    save: ((Settings) -> Settings) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val resources = LocalContext.current.resources
@@ -338,20 +367,6 @@ private fun OnDeviceModelSection(
                 }
             }
             snackbarHostState.showSnackbar(message)
-        }
-    }
-
-    if (engine == AsrEngineKind.WHISPER) {
-        Text(stringResource(R.string.settings_asr_whisper_variant), style = MaterialTheme.typography.labelLarge)
-        SettingsChoiceRow(Modifier.fillMaxWidth()) {
-            listOf(AsrWhisperVariant.TINY to "tiny", AsrWhisperVariant.BASE to "base").forEach { (option, label) ->
-                SettingsChoiceButton(
-                    selected = variant == option,
-                    enabled = settings != null,
-                    onClick = { save { it.copy(asrWhisperVariant = option) } },
-                    label = { Text(label) },
-                )
-            }
         }
     }
 
@@ -513,7 +528,12 @@ private fun CloudEngineSection(settings: Settings?, viewModel: SettingsViewModel
                         onCredentialsEdited { it.copy(asrCloudConnections = it.asrCloudConnections.copy(openAiApiKey = value)) }
                     }
                     if (settings != null) {
-                        OpenAiAsrModelList(settings, viewModel, onCredentialsEdited)
+                        if (connection.openAiTransport == OpenAiAsrTransport.HTTP_TRANSCRIPTION) {
+                            HttpAsrSettings(settings, viewModel, save)
+                        }
+                        if (connection.openAiApiKey.isNotBlank() || connection.openAiTransport == OpenAiAsrTransport.REALTIME_TRANSCRIPTION) {
+                            OpenAiAsrModelList(settings, viewModel, onCredentialsEdited)
+                        }
                     }
                 }
                 else -> Unit
@@ -534,6 +554,44 @@ private fun CloudEngineSection(settings: Settings?, viewModel: SettingsViewModel
         label = stringResource(R.string.settings_asr_cloud_api_key),
         modifier = Modifier.fillMaxWidth(),
     )
+}
+
+@Composable
+private fun HttpAsrSettings(settings: Settings, viewModel: SettingsViewModel, save: ((Settings) -> Settings) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var success by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<String?>(null) }
+    val connection = settings.asrCloudConnections
+    Text(stringResource(R.string.asr_http_help))
+    SettingsOptionDropdown(
+        label = stringResource(R.string.asr_http_timeout),
+        value = connection.httpTimeoutSeconds,
+        options = listOf(5, 10, 15, 30, 45, 60, 90, 120, 180),
+        optionLabel = { stringResource(R.string.asr_seconds, it) },
+        onValueChange = { value -> save { it.copy(asrCloudConnections = it.asrCloudConnections.copy(httpTimeoutSeconds = value)) } },
+    )
+    OutlinedButton(
+        enabled = !checking && connection.openAiBaseUrl.isNotBlank() && connection.openAiModel.isNotBlank(),
+        onClick = {
+            checking = true
+            success = false
+            failure = null
+            scope.launch {
+                try {
+                    viewModel.asrTrial.testConnection(settings)
+                    success = true
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    failure = error.message ?: error.javaClass.simpleName
+                } finally { checking = false }
+            }
+        },
+    ) { Text(stringResource(R.string.asr_http_test)) }
+    if (checking) Text(stringResource(R.string.asr_trial_recognizing))
+    if (success) Text(stringResource(R.string.asr_http_ok))
+    failure?.let { Text(it, color = MaterialTheme.colorScheme.error) }
 }
 
 @Composable
@@ -604,6 +662,27 @@ private fun RecognitionHintRows(settings: Settings, save: ((Settings) -> Setting
 @Composable
 private fun SegmentationRows(settings: Settings, profile: AsrSegmentationProfile, save: ((Settings) -> Settings) -> Unit) {
     val durations = settings.asrSegmentation.forProfile(profile)
+    if (settings.asrEngine in setOf(AsrEngineKind.WHISPER, AsrEngineKind.TYPHOON_THAI) ||
+        profile == AsrSegmentationProfile.HTTP) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(R.string.asr_thai_live to AsrSegmentDurations.THAI_LIVE,
+                R.string.asr_thai_accurate to AsrSegmentDurations.THAI_ACCURATE).forEach { (label, preset) ->
+                OutlinedButton(onClick = {
+                    save { it.copy(asrLanguage = AsrLanguage.TH,
+                        asrSegmentation = it.asrSegmentation.withProfile(profile, preset)) }
+                }) { Text(stringResource(label)) }
+            }
+        }
+    }
+    if (profile != AsrSegmentationProfile.ZIPFORMER) {
+        var threshold by remember(durations.vadThreshold) { mutableFloatStateOf(durations.vadThreshold) }
+        Text(stringResource(R.string.asr_vad_threshold, threshold))
+        Slider(value = threshold, onValueChange = { threshold = it }, valueRange = 0.25f..0.85f, steps = 11,
+            onValueChangeFinished = {
+                save { it.copy(asrSegmentation = it.asrSegmentation.withProfile(profile,
+                    it.asrSegmentation.forProfile(profile).copy(vadThreshold = threshold))) }
+            })
+    }
     DurationSlider(
         label = stringResource(R.string.settings_asr_pause_duration),
         saved = durations.pauseMs,

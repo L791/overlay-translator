@@ -1,6 +1,8 @@
 Screen Translator (屏译)
 Copyright 2026 ciddwd
 
+Thai live ASR edition is derived from Screen Translator v0.4.8 by ciddwd.
+
 Project license
 ===============
 
@@ -258,3 +260,26 @@ contributors.
 Names and trademarks remain the property of their respective owners. Listing a
 project above does not imply affiliation with or endorsement of Screen
 Translator.
+
+Additional optional downloads in the Thai live ASR edition
+=========================================================
+
+- OpenAI Whisper Small, Medium, Large-v3 and Turbo, multilingual INT8 ONNX
+  exports for sherpa-onnx. Model license: MIT. These weights are not in the APK.
+  https://github.com/openai/whisper/blob/main/LICENSE
+  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small
+  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-medium
+  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-large-v3
+  https://huggingface.co/csukuangfj/sherpa-onnx-whisper-turbo
+
+- Typhoon ASR Real-Time by SCB 10X (Typhoon), ONNX conversion and INT8 dynamic
+  quantization by Tree3 (Juti). No retraining in the conversion. License: CC BY 4.0.
+  https://huggingface.co/typhoon-ai/typhoon-asr-realtime
+  https://huggingface.co/juti-ai/typhoon-asr-realtime-onnx
+  https://creativecommons.org/licenses/by/4.0/
+
+- Typhoon Whisper Turbo by SCB 10X (Typhoon) and OpenAI, exported and quantized
+  to INT8 ONNX by Guohao2012. License: MIT. See the Typhoon terms for use.
+  https://huggingface.co/typhoon-ai/typhoon-whisper-turbo
+  https://huggingface.co/Guohao2012/mascotai-typhoon-whisper-turbo-onnx
+  https://opentyphoon.ai/tac

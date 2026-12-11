@@ -165,7 +165,10 @@ internal class SpeechSubtitleCoordinator(
         var canceled = false
         try {
             if (!update(record, "", SpeechRecordState.TRANSLATING)) return
-            val snapshot = settings()
+            val current = settings()
+            val snapshot = if (current.recognitionLanguage() == com.gameocr.app.data.AsrLanguage.TH) {
+                current.copy(sourceLang = "th")
+            } else current
             val request = if (SpeechTranslationContextPolicy.enabled(snapshot)) {
                 val turns = lock.withLock {
                     history.before(record.id, DialogueTranslationContextPolicy.contextKey(snapshot))

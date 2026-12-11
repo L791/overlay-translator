@@ -4,6 +4,8 @@
 
 # 屏译 · Screen Translator
 
+> 泰语直播增强分支，基于 ciddwd 的屏译 0.4.8 二次开发。详见 [模型兼容性、下载与使用说明](docs/thai-live-asr.md)。
+
 **Android 屏幕与视频实时翻译 · 屏上文字叠加翻译 / 视频双语对照字幕 / 译文朗读**
 
 [![License](https://img.shields.io/github/license/ciddwd/overlay-translator?style=flat-square)](LICENSE)

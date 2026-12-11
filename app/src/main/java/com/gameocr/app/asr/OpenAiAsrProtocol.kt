@@ -12,13 +12,22 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.Request
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
+import com.gameocr.app.network.HttpBodyLogPolicy
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.ResponseBody
 
 /** OpenAI audio transcription and SiliconFlow multipart file/model protocol, verified HTTP 200:
  * https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create
  * https://docs.siliconflow.cn/docs/api/audio-transcriptions-post
  */
 internal object OpenAiAsrProtocol {
+    fun client(client: OkHttpClient, config: AsrCloudConnections): OkHttpClient = client.newBuilder()
+        .callTimeout(config.httpTimeoutSeconds.coerceIn(5, 180).toLong(), TimeUnit.SECONDS)
+        .readTimeout(config.httpTimeoutSeconds.coerceIn(5, 180).toLong(), TimeUnit.SECONDS)
+        .followRedirects(false).followSslRedirects(false).build()
+
     fun endpoint(base: String): HttpUrl? {
         val url = base.trim().toHttpUrlOrNull() ?: return null
         if (url.username.isNotEmpty() || url.password.isNotEmpty() || url.query != null || url.fragment != null) return null
@@ -26,6 +35,12 @@ internal object OpenAiAsrProtocol {
         if (path.endsWith("/audio/transcriptions")) return url.newBuilder().encodedPath(path).build()
         if (path.endsWith("/chat/completions") || path.endsWith("/messages")) return null
         return url.newBuilder().encodedPath("${path.ifEmpty { "/v1" }}/audio/transcriptions").build()
+    }
+
+    fun transcript(body: ResponseBody?): String {
+        val source = checkNotNull(body?.source()) { "ASR server returned no body." }
+        require(!source.request(1_048_577)) { "ASR response exceeds 1 MiB." }
+        return transcript(source.readUtf8())
     }
 
     fun transcript(body: String): String {
@@ -45,8 +60,11 @@ internal object OpenAiAsrProtocol {
 
     fun request(config: AsrCloudConnections, language: AsrLanguage, pcm: ByteArray,
         hints: AsrRecognitionHints = AsrRecognitionHints()): Request = Request.Builder()
+        .tag(HttpBodyLogPolicy::class.java, HttpBodyLogPolicy.METADATA_ONLY)
         .url(endpoint(config.openAiBaseUrl) ?: error("Invalid ASR endpoint"))
-        .header("Authorization", "Bearer ${config.openAiApiKey.trim()}")
+        .apply {
+            config.openAiApiKey.trim().takeIf(String::isNotEmpty)?.let { header("Authorization", "Bearer $it") }
+        }
         .post(MultipartBody.Builder().setType(MultipartBody.FORM).apply {
             addFormDataPart("model", config.openAiModel.trim())
             addFormDataPart("file", "speech.wav", wav(pcm).toRequestBody("audio/wav".toMediaType()))

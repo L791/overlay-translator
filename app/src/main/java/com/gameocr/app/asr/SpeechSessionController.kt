@@ -8,7 +8,6 @@ import android.os.SystemClock
 import androidx.annotation.RequiresApi
 import androidx.annotation.StringRes
 import com.gameocr.app.R
-import com.gameocr.app.data.AsrLanguagePolicy
 import com.gameocr.app.data.AsrCloudProvider
 import com.gameocr.app.data.Settings
 import com.gameocr.app.data.AsrSegmentationPolicy
@@ -44,6 +43,7 @@ internal class SpeechSessionController(
     private val scope: CoroutineScope,
     private val assets: AssetManager,
     private val installer: AsrModelInstaller,
+    private val customModels: CustomWhisperModels,
     private val httpClient: OkHttpClient,
     private val settings: suspend () -> Settings,
     private val isOwnAudioPlaying: () -> Boolean,
@@ -59,6 +59,7 @@ internal class SpeechSessionController(
         /** A pause, resume, start or stop boundary: work from before it must be dropped. */
         fun onGenerationChanged()
         fun onNotice(@StringRes message: Int)
+        fun onModelLoadError(detail: String)
     }
 
     private val inferenceThread = Executors.newSingleThreadExecutor { runnable ->
@@ -112,13 +113,13 @@ internal class SpeechSessionController(
         val current = settings()
         hintSettings = current
         refreshHints(current)
-        val language = AsrLanguagePolicy.effective(current.asrEngine, current.asrLanguage, current.asrCloudModel, current.asrCloudProvider, current.asrCloudConnections)
+        val language = current.recognitionLanguage()
         val model = AsrModelId.forSettings(current.asrEngine, current.asrWhisperVariant)
         val durations = AsrSegmentationPolicy.durations(current)
         needsRemoteReady = model == null && (current.asrCloudProvider != AsrCloudProvider.OPENAI_COMPATIBLE ||
                 current.asrCloudConnections.openAiTransport == com.gameocr.app.data.OpenAiAsrTransport.REALTIME_TRANSCRIPTION)
         readiness.begin(generation, needsRemoteReady)
-        SpeechStartPolicy.blockReason(current, model?.let { installer.checkInstalled(it) != null })?.let { block ->
+        SpeechStartPolicy.blockReason(current, customModels.installed(current, installer))?.let { block ->
             failToIdle(block.message)
             return@command
         }
@@ -165,20 +166,28 @@ internal class SpeechSessionController(
                             )
                         }
                     } else {
-                        val dir = installer.checkInstalled(model) ?: error("model disappeared")
-                        SpeechEngineFactory.create(model, dir, language, assets, sink, sessionMetrics, checkNotNull(durations))
+                        customModels.createLocal(current, installer, sink, sessionMetrics, checkNotNull(durations))
                     }
                     engineKey = key
-                    engineModel = model
+                    engineModel = model.takeIf { current.customWhisperId == null }
                     engineInstance++
                     Timber.i("[asr] engine ready model=%s ms=%d", model?.name ?: current.asrEngine.name, SystemClock.elapsedRealtime() - startedAt)
                 }
             }
         }
         if (loaded.isFailure) {
-            Timber.e(loaded.exceptionOrNull(), "[asr] engine load failed model=%s", model?.name)
+            val failure = checkNotNull(loaded.exceptionOrNull())
+            if (failure is CancellationException) throw failure
+            Timber.e(failure, "[asr] engine load failed model=%s", model?.name)
             releaseEngine()
-            failToIdle(R.string.asr_error_model_load_failed)
+            val detail = failure.message.orEmpty().take(240)
+            if (detail.isEmpty()) {
+                failToIdle(R.string.asr_error_model_load_failed)
+            } else {
+                logRepository.warn(LogRepository.Category.SPEECH, detail)
+                setState(SpeechBallState.IDLE)
+                listener.onModelLoadError(detail)
+            }
             return@command
         }
         val created = PlaybackAudioCapture.create(projection, Process.myUid())

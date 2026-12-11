@@ -40,6 +40,10 @@ internal object SpeechTextPolicy {
         return false
     }
 
+    fun isNearbyDuplicate(previous: String, current: String, elapsedSamples: Long): Boolean =
+        current.length >= 12 && current.equals(previous, ignoreCase = true) &&
+            elapsedSamples in 0..24_000
+
     private const val MAX_CHARS_PER_SECOND = 30f
     private const val REPEAT_LIMIT = 4
 }

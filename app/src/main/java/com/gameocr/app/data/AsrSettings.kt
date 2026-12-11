@@ -8,6 +8,7 @@ enum class AsrEngineKind(val isCloud: Boolean = false) {
     SENSE_VOICE,
     ZIPFORMER,
     WHISPER,
+    TYPHOON_THAI,
     /** Alibaba Cloud DashScope paraformer-realtime-v2 over WebSocket; uploads playback audio. */
     PARAFORMER_CLOUD(isCloud = true),
 }
@@ -16,6 +17,11 @@ enum class AsrEngineKind(val isCloud: Boolean = false) {
 enum class AsrWhisperVariant {
     TINY,
     BASE,
+    SMALL,
+    MEDIUM,
+    LARGE_V3,
+    TURBO,
+    TYPHOON_TURBO,
 }
 
 @Serializable
@@ -64,6 +70,7 @@ data class AsrCloudConnections(
     val openAiApiKey: String = "",
     val openAiModel: String = "",
     val openAiTransport: OpenAiAsrTransport = OpenAiAsrTransport.HTTP_TRANSCRIPTION,
+    val httpTimeoutSeconds: Int = 30,
     // Retain data from the withdrawn debug-only adapter inside this encrypted record.
     // These compatibility fields have no UI or request path.
     val glmBaseUrl: String = "",
@@ -217,6 +224,7 @@ object AsrLanguagePolicy {
         AsrEngineKind.SENSE_VOICE -> senseVoice
         AsrEngineKind.WHISPER -> whisper
         AsrEngineKind.ZIPFORMER -> emptyList()
+        AsrEngineKind.TYPHOON_THAI -> listOf(AsrLanguage.TH)
         AsrEngineKind.PARAFORMER_CLOUD -> when (provider) {
             // These real-time protocols do not expose a manual source-language parameter.
             AsrCloudProvider.TENCENT -> when {

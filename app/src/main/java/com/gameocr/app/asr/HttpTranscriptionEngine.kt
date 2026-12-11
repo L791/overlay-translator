@@ -7,7 +7,6 @@ import com.gameocr.app.data.AsrLanguage
 import com.gameocr.app.data.AsrSegmentDurations
 import com.gameocr.app.data.AsrSegmentationSettings
 import com.k2fsa.sherpa.onnx.Vad
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.Channel
 import okhttp3.*
@@ -26,18 +25,34 @@ internal object HttpAsrPolicy {
         AsrVadPolicy.config(durations)
 }
 
-private class HttpSileroSegmenter(assets: AssetManager, durations: AsrSegmentDurations) : HttpAsrSegmenter {
+internal class HttpSileroSegmenter(assets: AssetManager, durations: AsrSegmentDurations) : HttpAsrSegmenter {
     private val vad = Vad(assetManager = assets, config = HttpAsrPolicy.vadConfig(durations))
+    private var samplesAccepted = 0L
+
     override fun accept(samples: FloatArray): List<ByteArray> {
+        samplesAccepted += samples.size
         vad.acceptWaveform(samples)
-        return buildList {
-            while (!vad.empty()) {
-                add(ParaformerRealtimeEngine.pcm16(vad.front().samples).toByteArray())
-                vad.pop()
-            }
+        return drain()
+    }
+
+    fun finish(): List<ByteArray> {
+        val remainder = (samplesAccepted % 512).toInt()
+        if (remainder != 0) vad.acceptWaveform(FloatArray(512 - remainder))
+        vad.flush()
+        return drain()
+    }
+
+    private fun drain(): List<ByteArray> = buildList {
+        while (!vad.empty()) {
+            add(ParaformerRealtimeEngine.pcm16(vad.front().samples).toByteArray())
+            vad.pop()
         }
     }
-    override fun reset() = vad.reset()
+
+    override fun reset() {
+        samplesAccepted = 0L
+        vad.reset()
+    }
     override fun close() = vad.release()
 }
 
@@ -57,7 +72,7 @@ internal class HttpTranscriptionEngine(
     private val hintSource: AsrHintSource = AsrHintSource(),
 ) : SpeechEngine {
     private data class Segment(val epoch: Long, val id: Long, val pcm: ByteArray)
-    private val client = client.newBuilder().callTimeout(30, TimeUnit.SECONDS).followRedirects(false).build()
+    private val client = OpenAiAsrProtocol.client(client, config)
     private val segmenter = segmenter ?: HttpSileroSegmenter(checkNotNull(assets), durations)
     private val callFactory = callFactory ?: this.client
     private val lock = Any()
@@ -122,7 +137,7 @@ internal class HttpTranscriptionEngine(
                         return
                     }
                 }
-                val text = OpenAiAsrProtocol.transcript(response.body?.string().orEmpty())
+                val text = OpenAiAsrProtocol.transcript(response.body)
                 synchronized(lock) {
                     if (closed || failed || segment.epoch != epoch) return
                     metrics?.onCloudSentence(clock() - startedAt)

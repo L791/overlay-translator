@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="asr_custom_title">自定义语音识别模型</string>
+    <string name="asr_custom_backend">Whisper · sherpa-onnx（ONNX）</string>
+    <string name="asr_custom_instructions">选择同一份 sherpa 多语种 Whisper 导出的编码器 ONNX、解码器 ONNX 和 tokens TXT。目录同时含 FP32 和 INT8 时，请单独选择文件。导入前会尝试在本机解码校验。</string>
+    <string name="asr_custom_name">模型名称（选填）</string>
+    <string name="asr_custom_files">选择文件</string>
+    <string name="asr_custom_folder">选择目录</string>
+    <string name="asr_custom_working">正在复制并校验模型…</string>
+    <string name="asr_custom_details">%1$.1f MiB · %2$d 种语言</string>
+    <string name="asr_custom_selected">当前使用</string>
+    <string name="asr_custom_select">使用模型</string>
+    <string name="asr_custom_delete">删除</string>
+    <string name="asr_custom_delete_confirm">删除模型 %1$s？</string>
+    <string name="asr_trial_title">语音识别测试台</string>
+    <string name="asr_trial_input_help">麦克风可录制 30 秒，也可选取不超过 60 秒的音频。计时从加载识别模型开始。</string>
+    <string name="asr_trial_remote_help">若检测到人声，录音或所选文件中的语音片段将发送给当前转写服务器。</string>
+    <string name="asr_trial_mic">录音</string>
+    <string name="asr_trial_end_mic">结束并测试</string>
+    <string name="asr_trial_file">选择音频</string>
+    <string name="asr_trial_loading">正在准备识别模型或端点…</string>
+    <string name="asr_trial_recognizing">正在识别…</string>
+    <string name="asr_trial_translating">识别已完成，正在翻译成中文…</string>
+    <string name="asr_trial_complete">识别完成</string>
+    <string name="asr_trial_recording">正在录制麦克风…</string>
+    <string name="asr_trial_reading">正在解码音频文件…</string>
+    <string name="asr_trial_original">识别原文</string>
+    <string name="asr_trial_translated">中文译文</string>
+    <string name="asr_trial_no_speech">未识别到语音。</string>
+    <string name="asr_trial_copy_original">复制原文</string>
+    <string name="asr_trial_copy_translation">复制译文</string>
+    <string name="asr_trial_timing">加载 %1$d ms · 识别 %2$d ms · 翻译 %3$d ms · 总计 %4$d ms</string>
+    <string name="asr_http_help">填写电脑局域网地址，例如 http://192.168.1.10:8000/v1。服务器允许匿名时可留空 API Key。测试会发送 1 秒静音。</string>
+    <string name="asr_http_test">测试音频转写连接</string>
+    <string name="asr_http_ok">音频转写端点已返回有效响应。</string>
+    <string name="asr_http_timeout">语音转写请求超时</string>
+    <string name="asr_seconds">%1$d 秒</string>
+    <string name="asr_thai_live">泰语实时</string>
+    <string name="asr_thai_accurate">泰语高精度</string>
+    <string name="asr_vad_threshold">人声检测阈值 %1$.2f</string>
+</resources>

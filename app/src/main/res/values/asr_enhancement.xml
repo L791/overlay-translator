@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="asr_custom_title">Custom ASR models</string>
+    <string name="asr_custom_backend">Whisper · sherpa-onnx (ONNX)</string>
+    <string name="asr_custom_instructions">Select one encoder ONNX, one decoder ONNX, and one tokens TXT from the same multilingual sherpa Whisper export. If a folder contains FP32 and INT8 graphs, select the files individually. Import verifies the pair with a local decode.</string>
+    <string name="asr_custom_name">Model name (optional)</string>
+    <string name="asr_custom_files">Choose files</string>
+    <string name="asr_custom_folder">Choose folder</string>
+    <string name="asr_custom_working">Copying and checking the model…</string>
+    <string name="asr_custom_details">%1$.1f MiB · %2$d languages</string>
+    <string name="asr_custom_selected">In use</string>
+    <string name="asr_custom_select">Use model</string>
+    <string name="asr_custom_delete">Delete</string>
+    <string name="asr_custom_delete_confirm">Delete model %1$s?</string>
+    <string name="asr_trial_title">Speech recognition test</string>
+    <string name="asr_trial_input_help">Record up to 30 seconds, or open an audio clip up to 60 seconds. Timing starts when recognition begins loading.</string>
+    <string name="asr_trial_remote_help">Speech detected in your recording or file is sent to the selected transcription server.</string>
+    <string name="asr_trial_mic">Record</string>
+    <string name="asr_trial_end_mic">Stop and test</string>
+    <string name="asr_trial_file">Open audio</string>
+    <string name="asr_trial_loading">Preparing ASR model or endpoint…</string>
+    <string name="asr_trial_recognizing">Recognizing…</string>
+    <string name="asr_trial_translating">ASR ready · translating to Chinese…</string>
+    <string name="asr_trial_complete">Recognition finished</string>
+    <string name="asr_trial_recording">Recording microphone…</string>
+    <string name="asr_trial_reading">Decoding audio file…</string>
+    <string name="asr_trial_original">Recognition text</string>
+    <string name="asr_trial_translated">Chinese translation</string>
+    <string name="asr_trial_no_speech">No speech recognized.</string>
+    <string name="asr_trial_copy_original">Copy original</string>
+    <string name="asr_trial_copy_translation">Copy translation</string>
+    <string name="asr_trial_timing">Load %1$d ms · ASR %2$d ms · translation %3$d ms · total %4$d ms</string>
+    <string name="asr_http_help">Use the PC LAN address, for example http://192.168.1.10:8000/v1. Leave the API key empty when the server allows anonymous requests. The test sends one second of silence.</string>
+    <string name="asr_http_test">Test transcription endpoint</string>
+    <string name="asr_http_ok">The transcription endpoint returned a valid response.</string>
+    <string name="asr_http_timeout">Transcription request timeout</string>
+    <string name="asr_seconds">%1$d s</string>
+    <string name="asr_thai_live">Thai live</string>
+    <string name="asr_thai_accurate">Thai accuracy</string>
+    <string name="asr_vad_threshold">VAD threshold %1$.2f</string>
+</resources>

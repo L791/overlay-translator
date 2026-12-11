@@ -8,6 +8,7 @@ import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineSenseVoiceModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import com.k2fsa.sherpa.onnx.OnlineModelConfig
 import com.k2fsa.sherpa.onnx.OnlineRecognizer
@@ -44,6 +45,9 @@ internal interface SpeechEngine : AutoCloseable {
      * for audio accepted before the reset is delivered afterwards.
      */
     fun reset()
+
+    /** File and microphone trials can explicitly end the last utterance. */
+    fun finish() = Unit
 }
 
 internal object SpeechEngineFactory {
@@ -86,34 +90,40 @@ internal object SpeechEngineFactory {
                 sink = sink,
                 metrics = metrics,
             )
-            AsrModelId.WHISPER_TINY, AsrModelId.WHISPER_BASE -> {
-                val prefix = if (model == AsrModelId.WHISPER_TINY) "tiny" else "base"
-                VadOfflineEngine(
-                    recognizer = OfflineRecognizer(
-                        config = OfflineRecognizerConfig(
+            AsrModelId.WHISPER_TINY, AsrModelId.WHISPER_BASE, AsrModelId.WHISPER_SMALL,
+            AsrModelId.WHISPER_MEDIUM, AsrModelId.WHISPER_LARGE_V3, AsrModelId.WHISPER_TURBO,
+            AsrModelId.WHISPER_TYPHOON_TURBO ->
+                createWhisper(WhisperFiles.fromPreset(dir, model), language, assets, sink, metrics, durations)
+            AsrModelId.TYPHOON_THAI -> {
+                val vad = Vad(assetManager = assets, config = AsrVadPolicy.config(durations))
+                try {
+                    VadOfflineEngine(
+                        recognizer = OfflineRecognizer(config = OfflineRecognizerConfig(
                             featConfig = feature,
                             modelConfig = OfflineModelConfig(
-                                whisper = OfflineWhisperModelConfig(
-                                    encoder = path("$prefix-encoder.int8.onnx"),
-                                    decoder = path("$prefix-decoder.int8.onnx"),
-                                    language = if (language == AsrLanguage.AUTO) "" else language.code,
-                                    // Translation always goes through the app's translator.
-                                    task = "transcribe",
+                                transducer = OfflineTransducerModelConfig(
+                                    encoder = path("encoder.int8.onnx"),
+                                    decoder = path("decoder.int8.onnx"),
+                                    joiner = path("joiner.int8.onnx"),
                                 ),
-                                tokens = path("$prefix-tokens.txt"),
+                                modelType = "nemo_transducer",
+                                tokens = path("tokens.txt"),
                                 numThreads = NUM_THREADS,
                                 provider = "cpu",
                             ),
-                        ),
-                    ),
-                    vad = Vad(assetManager = assets, config = AsrVadPolicy.config(durations)),
-                    maxOpenSamples = AsrVadPolicy.openBufferSamples(durations),
-                    // Each Whisper pass costs a full 30 s window; decode only completed segments.
-                    partials = null,
-                    filterHallucination = true,
-                    sink = sink,
-                    metrics = metrics,
-                )
+                        )),
+                        vad = vad,
+                        maxOpenSamples = AsrVadPolicy.openBufferSamples(durations),
+                        partials = null,
+                        filterHallucination = false,
+                        normalizeThaiSaraAm = true,
+                        sink = sink,
+                        metrics = metrics,
+                    )
+                } catch (error: Throwable) {
+                    vad.release()
+                    throw error
+                }
             }
             AsrModelId.ZIPFORMER -> StreamingEngine(
                 OnlineRecognizer(
@@ -141,6 +151,48 @@ internal object SpeechEngineFactory {
         }
     }
 
+    fun whisperRecognizer(files: WhisperFiles, language: AsrLanguage) = OfflineRecognizer(
+        config = OfflineRecognizerConfig(
+            featConfig = FeatureConfig(sampleRate = PlaybackAudioCapture.TARGET_RATE, featureDim = 80),
+            modelConfig = OfflineModelConfig(
+                whisper = OfflineWhisperModelConfig(
+                    encoder = files.encoder.absolutePath,
+                    decoder = files.decoder.absolutePath,
+                    language = if (language == AsrLanguage.AUTO) "" else language.code,
+                    task = "transcribe",
+                ),
+                tokens = files.tokens.absolutePath,
+                numThreads = NUM_THREADS,
+                provider = "cpu",
+            ),
+        ),
+    )
+
+    fun createWhisper(
+        files: WhisperFiles,
+        language: AsrLanguage,
+        assets: AssetManager,
+        sink: (SpeechEvent) -> Unit,
+        metrics: SpeechMetrics?,
+        durations: AsrSegmentDurations,
+    ): SpeechEngine {
+        val vad = Vad(assetManager = assets, config = AsrVadPolicy.config(durations))
+        return try {
+            VadOfflineEngine(
+                recognizer = whisperRecognizer(files, language),
+                vad = vad,
+                maxOpenSamples = AsrVadPolicy.openBufferSamples(durations),
+                partials = null,
+                filterHallucination = true,
+                sink = sink,
+                metrics = metrics,
+            )
+        } catch (error: Throwable) {
+            vad.release()
+            throw error
+        }
+    }
+
     private const val PARTIAL_INTERVAL_SAMPLES = PlaybackAudioCapture.TARGET_RATE / 2
     /** Over half a second of queued audio means recognition is behind; finals come first. */
     private const val PARTIAL_MAX_BACKLOG_SAMPLES = PlaybackAudioCapture.TARGET_RATE / 2
@@ -159,15 +211,20 @@ internal class VadOfflineEngine(
     private val sink: (SpeechEvent) -> Unit,
     private val metrics: SpeechMetrics?,
     maxOpenSamples: Int,
+    private val normalizeThaiSaraAm: Boolean = false,
 ) : SpeechEngine {
     private val open = SampleBuffer(maxSamples = maxOpenSamples)
     private val preRoll = SampleBuffer(maxSamples = PRE_ROLL_SAMPLES)
     private var segmentId = 0L
     private var samplesSincePartial = 0
     private var lastPartial = ""
+    private var lastFinal = ""
+    private var lastFinalEnd = Long.MIN_VALUE / 2
+    private var receivedSamples = 0L
 
     override fun accept(samples: FloatArray, backlogSamples: Int) {
         if (samples.isEmpty()) return
+        receivedSamples += samples.size
         vad.acceptWaveform(samples)
         val speaking = vad.isSpeechDetected()
         if (speaking) {
@@ -177,17 +234,7 @@ internal class VadOfflineEngine(
         } else {
             preRoll.append(samples)
         }
-        while (!vad.empty()) {
-            val segment = vad.front()
-            vad.pop()
-            val text = decode(segment.samples, final = true)
-            if (text.isNotEmpty()) sink(SpeechEvent(segmentId, text, isFinal = true))
-            segmentId++
-            open.clear()
-            samplesSincePartial = 0
-            lastPartial = ""
-            partials?.reset()
-        }
+        drain()
         val policy = partials ?: return
         if (!speaking || samplesSincePartial < policy.intervalSamples) return
         if (!policy.shouldDecode(samplesSincePartial, backlogSamples)) {
@@ -202,6 +249,35 @@ internal class VadOfflineEngine(
         }
     }
 
+    override fun finish() {
+        // Silero consumes full windows. Pad its final partial frame before flushing.
+        val remainder = (receivedSamples % 512).toInt()
+        if (remainder != 0) vad.acceptWaveform(FloatArray(512 - remainder))
+        vad.flush()
+        drain()
+    }
+
+    private fun drain() {
+        while (!vad.empty()) {
+            val segment = vad.front()
+            vad.pop()
+            val text = decode(segment.samples, final = true)
+            val end = segment.start.toLong() + segment.samples.size
+            val duplicate = filterHallucination &&
+                SpeechTextPolicy.isNearbyDuplicate(lastFinal, text, end - lastFinalEnd)
+            if (text.isNotEmpty() && !duplicate) {
+                sink(SpeechEvent(segmentId, text, isFinal = true))
+                lastFinal = text
+                lastFinalEnd = end
+            }
+            segmentId++
+            open.clear()
+            samplesSincePartial = 0
+            lastPartial = ""
+            partials?.reset()
+        }
+    }
+
     private fun decode(samples: FloatArray, final: Boolean): String {
         if (samples.isEmpty()) return ""
         val startedAt = SystemClock.elapsedRealtime()
@@ -209,7 +285,8 @@ internal class VadOfflineEngine(
         return try {
             stream.acceptWaveform(samples, PlaybackAudioCapture.TARGET_RATE)
             recognizer.decode(stream)
-            val text = SpeechTextPolicy.clean(recognizer.getResult(stream).text)
+            val decoded = recognizer.getResult(stream).text
+            val text = SpeechTextPolicy.clean(if (normalizeThaiSaraAm) decoded.replace("ํา", "ำ") else decoded)
             val seconds = samples.size.toFloat() / PlaybackAudioCapture.TARGET_RATE
             if (filterHallucination && SpeechTextPolicy.isLikelyHallucination(text, seconds)) "" else text
         } finally {
@@ -222,6 +299,9 @@ internal class VadOfflineEngine(
 
     override fun reset() {
         vad.reset()
+        receivedSamples = 0
+        lastFinal = ""
+        lastFinalEnd = Long.MIN_VALUE / 2
         open.clear()
         preRoll.clear()
         samplesSincePartial = 0
@@ -231,8 +311,7 @@ internal class VadOfflineEngine(
     }
 
     override fun close() {
-        vad.release()
-        recognizer.release()
+        try { vad.release() } finally { recognizer.release() }
     }
 
     private companion object {
@@ -268,6 +347,14 @@ internal class StreamingEngine(
             lastPartial = text
             sink(SpeechEvent(segmentId, text, isFinal = false))
         }
+    }
+
+    override fun finish() {
+        stream.acceptWaveform(FloatArray(PlaybackAudioCapture.TARGET_RATE / 4), PlaybackAudioCapture.TARGET_RATE)
+        stream.inputFinished()
+        while (recognizer.isReady(stream)) recognizer.decode(stream)
+        val text = SpeechTextPolicy.clean(recognizer.getResult(stream).text)
+        if (text.isNotEmpty()) sink(SpeechEvent(segmentId, text, isFinal = true))
     }
 
     override fun reset() {

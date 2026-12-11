@@ -105,6 +105,8 @@ class SettingsViewModel @Inject constructor(
     private val localModelCatalog: com.gameocr.app.llm.LocalModelCatalog,
     private val modelReadinessChecker: ModelReadinessChecker,
     private val asrModelInstaller: com.gameocr.app.asr.AsrModelInstaller,
+    internal val customWhisperModels: com.gameocr.app.asr.CustomWhisperModels,
+    internal val asrTrial: com.gameocr.app.asr.AsrTrial,
     private val overlayFontManager: OverlayFontManager,
     private val glossaryRepository: TranslationGlossaryRepository,
     private val modelDownloadManager: ModelDownloadManager,
@@ -775,12 +777,14 @@ class SettingsViewModel @Inject constructor(
                     current.copy(
                         asrEngine = next.asrEngine,
                         asrWhisperVariant = next.asrWhisperVariant,
+                        asrCustomWhisperId = next.asrCustomWhisperId,
                         asrCloudModel = next.asrCloudModel,
                         asrCloudProvider = next.asrCloudProvider,
                         asrCloudConnections = current.asrCloudConnections.copy(
                             tencentModel = next.asrCloudConnections.tencentModel,
                             volcResource = next.asrCloudConnections.volcResource,
                             openAiTransport = next.asrCloudConnections.openAiTransport,
+                            httpTimeoutSeconds = next.asrCloudConnections.httpTimeoutSeconds,
                         ),
                         asrLanguage = next.asrLanguage,
                         asrSegmentation = next.asrSegmentation.normalized(),

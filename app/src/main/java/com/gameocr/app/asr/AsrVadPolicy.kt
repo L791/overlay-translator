@@ -12,7 +12,7 @@ internal object AsrVadPolicy {
         VadModelConfig(
             sileroVadModelConfig = SileroVadModelConfig(
                 model = AsrVadModel.ASSET_PATH,
-                threshold = 0.5f,
+                threshold = it.vadThreshold,
                 minSilenceDuration = it.pauseMs / 1000f,
                 minSpeechDuration = 0.25f,
                 windowSize = 512,

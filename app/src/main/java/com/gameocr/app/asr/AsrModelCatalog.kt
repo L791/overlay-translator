@@ -65,6 +65,67 @@ enum class AsrModelId(
             AsrModelFile("base-decoder.int8.onnx", 130_672_026L, "9759d217388a01b3a4c7c15533201067b48ae819c4daafc8624e64b9409dc02d"),
             AsrModelFile("base-tokens.txt", 816_730L, "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"),
         ),
+    ),
+    WHISPER_SMALL(
+        displayName = "Whisper Small INT8",
+        repo = "csukuangfj/sherpa-onnx-whisper-small",
+        revision = "8f3c18b358db4d1f2fc1eae49d75cd20989e4309",
+        files = listOf(
+            AsrModelFile("small-encoder.int8.onnx", 112_442_483L, "4cbe7b22fa9026b843b60a68640c747de05bafb1a11b57edc0e66c232d9f33a9"),
+            AsrModelFile("small-decoder.int8.onnx", 262_226_114L, "acad50b5c782696e91b55914cc5ab4f756f1532f76e22aa6fc615f39fb69a8ee"),
+            AsrModelFile("small-tokens.txt", 816_730L, "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"),
+        ),
+    ),
+    WHISPER_MEDIUM(
+        displayName = "Whisper Medium INT8",
+        repo = "csukuangfj/sherpa-onnx-whisper-medium",
+        revision = "8c31d28503847560985df21f90e14f0c736e075e",
+        files = listOf(
+            AsrModelFile("medium-encoder.int8.onnx", 374_196_283L, "1c54582b4d829de0089f6cb63bbbdb3bf7555398bacaf855fbecf1a84dfd193e"),
+            AsrModelFile("medium-decoder.int8.onnx", 571_059_257L, "595d00a338a365a7bfa0ca7f296cabc639583bef770ab6130df90f49a6412747"),
+            AsrModelFile("medium-tokens.txt", 816_730L, "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"),
+        ),
+    ),
+    WHISPER_LARGE_V3(
+        displayName = "Whisper Large-v3 INT8",
+        repo = "csukuangfj/sherpa-onnx-whisper-large-v3",
+        revision = "2a6507094dd6020d939d78e3f1834a1d06267fca",
+        files = listOf(
+            AsrModelFile("large-v3-encoder.int8.onnx", 766_671_985L, "d531cf17248acc43e8c09b472a0877055e770877857a5332fc1304b36534ec85"),
+            AsrModelFile("large-v3-decoder.int8.onnx", 1_008_265_203L, "ebc6bfd88e162a46cb3edee8a7e727e1dcbc65cabecb19e2573695e4d495e1af"),
+            AsrModelFile("large-v3-tokens.txt", 816_730L, "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"),
+        ),
+    ),
+    WHISPER_TURBO(
+        displayName = "Whisper Large-v3-Turbo INT8",
+        repo = "csukuangfj/sherpa-onnx-whisper-turbo",
+        revision = "2ca6ff69fc878651b770880507669577ac41c2ff",
+        files = listOf(
+            AsrModelFile("turbo-encoder.int8.onnx", 674_716_297L, "b02dcdf54f348741e93fe732b67d933c8dcb6735655f710640143081db38878b"),
+            AsrModelFile("turbo-decoder.int8.onnx", 361_080_764L, "20accd02388482eb3a46bd615631adfdc85e1eb2c7db9ea3f02a40ffe6b81547"),
+            AsrModelFile("turbo-tokens.txt", 816_730L, "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"),
+        ),
+    ),
+    TYPHOON_THAI(
+        displayName = "Typhoon Thai FastConformer INT8",
+        repo = "juti-ai/typhoon-asr-realtime-onnx",
+        revision = "787f2fc8dc9b1842f0e1d13f4d8ba38c8a220733",
+        files = listOf(
+            AsrModelFile("encoder.int8.onnx", 131_113_689L, "98fc2356b7c8b472c93d0e24cd2ed38c1170e26d64abbfb469f0fedc23079bd7"),
+            AsrModelFile("decoder.int8.onnx", 4_611_223L, "b32cc819a1c888a228c3f26164e094483fc2c3f1db35c67b3469cf5eb72cc397"),
+            AsrModelFile("joiner.int8.onnx", 2_067_638L, "4ad2b398fb5f2a0bbf33e2e93b1b0248bc87cae18f551972fe94dbe4e549e885"),
+            AsrModelFile("tokens.txt", 35_094L, "233bcf07eb4127b89138f779d532459fdeb9896b81376083e1670dc9f1e61357"),
+        ),
+    ),
+    WHISPER_TYPHOON_TURBO(
+        displayName = "Typhoon Whisper Turbo INT8",
+        repo = "Guohao2012/mascotai-typhoon-whisper-turbo-onnx",
+        revision = "0759d5704efc60f0188e21b141defb14c21a4db3",
+        files = listOf(
+            AsrModelFile("turbo-encoder.int8.onnx", 674_622_355L, "89ec9b08216baf61838265880c04a0d851e32f77294e630cdb90bb5c223cf50a"),
+            AsrModelFile("turbo-decoder.int8.onnx", 361_070_805L, "e4fd0684f1eda9425ae4953478488f73e32031999e02143ef36ef51d31d92e59"),
+            AsrModelFile("turbo-tokens.txt", 816_730L, "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"),
+        ),
     );
 
     val totalBytes: Long get() = files.sumOf { it.bytes }
@@ -78,9 +139,15 @@ enum class AsrModelId(
         fun forSettings(engine: AsrEngineKind, variant: AsrWhisperVariant): AsrModelId? = when (engine) {
             AsrEngineKind.SENSE_VOICE -> SENSE_VOICE
             AsrEngineKind.ZIPFORMER -> ZIPFORMER
+            AsrEngineKind.TYPHOON_THAI -> TYPHOON_THAI
             AsrEngineKind.WHISPER -> when (variant) {
                 AsrWhisperVariant.TINY -> WHISPER_TINY
                 AsrWhisperVariant.BASE -> WHISPER_BASE
+                AsrWhisperVariant.SMALL -> WHISPER_SMALL
+                AsrWhisperVariant.MEDIUM -> WHISPER_MEDIUM
+                AsrWhisperVariant.LARGE_V3 -> WHISPER_LARGE_V3
+                AsrWhisperVariant.TURBO -> WHISPER_TURBO
+                AsrWhisperVariant.TYPHOON_TURBO -> WHISPER_TYPHOON_TURBO
             }
             AsrEngineKind.PARAFORMER_CLOUD -> null
         }

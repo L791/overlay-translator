@@ -5672,12 +5672,14 @@ fun SettingsScreen(
                         initialSettings = initialSettings?.copy(
                             asrEngine = next.asrEngine,
                             asrWhisperVariant = next.asrWhisperVariant,
+                            asrCustomWhisperId = next.asrCustomWhisperId,
                             asrCloudModel = next.asrCloudModel,
                             asrCloudProvider = next.asrCloudProvider,
                             asrCloudConnections = initialSettings?.asrCloudConnections?.copy(
                                 tencentModel = next.asrCloudConnections.tencentModel,
                                 volcResource = next.asrCloudConnections.volcResource,
                                 openAiTransport = next.asrCloudConnections.openAiTransport,
+                                httpTimeoutSeconds = next.asrCloudConnections.httpTimeoutSeconds,
                             ) ?: next.asrCloudConnections,
                             asrLanguage = next.asrLanguage,
                             asrSegmentation = next.asrSegmentation.normalized(),

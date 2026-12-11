@@ -7,13 +7,18 @@ import kotlinx.serialization.Serializable
 data class AsrSegmentDurations(
     val pauseMs: Int = 350,
     val maxSpeechMs: Int = 6000,
+    val vadThreshold: Float = 0.5f,
 ) {
     fun normalized() = copy(
         pauseMs = pauseMs.coerceIn(MIN_PAUSE_MS, MAX_PAUSE_MS),
         maxSpeechMs = maxSpeechMs.coerceIn(MIN_SPEECH_MS, MAX_SPEECH_MS),
+        vadThreshold = if (vadThreshold.isFinite()) vadThreshold.coerceIn(0.25f, 0.85f) else 0.5f,
     )
 
     companion object {
+        val THAI_LIVE = AsrSegmentDurations(pauseMs = 440, maxSpeechMs = 5500, vadThreshold = 0.55f)
+        val THAI_ACCURATE = AsrSegmentDurations(pauseMs = 700, maxSpeechMs = 11000, vadThreshold = 0.5f)
+
         const val MIN_PAUSE_MS = 200
         const val MAX_PAUSE_MS = 2000
         const val MIN_SPEECH_MS = 2000
@@ -51,7 +56,7 @@ data class AsrSegmentationSettings(
 
 object AsrSegmentationPolicy {
     fun profile(settings: Settings): AsrSegmentationProfile? = when (settings.asrEngine) {
-        AsrEngineKind.SENSE_VOICE, AsrEngineKind.WHISPER -> AsrSegmentationProfile.ON_DEVICE
+        AsrEngineKind.SENSE_VOICE, AsrEngineKind.WHISPER, AsrEngineKind.TYPHOON_THAI -> AsrSegmentationProfile.ON_DEVICE
         AsrEngineKind.ZIPFORMER -> AsrSegmentationProfile.ZIPFORMER
         AsrEngineKind.PARAFORMER_CLOUD -> if (settings.asrCloudProvider == AsrCloudProvider.OPENAI_COMPATIBLE) {
             when (settings.asrCloudConnections.openAiTransport) {
