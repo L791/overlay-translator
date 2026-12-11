@@ -40,4 +40,17 @@
     <string name="asr_vad_threshold">VAD threshold %1$.2f</string>
     <string name="asr_input_gain">Speech input gain</string>
     <string name="asr_input_gain_factor">%1$d×</string>
+    <string name="asr_paxa_download">Download Paxa INT8</string>
+    <string name="asr_paxa_download_help">Accept access on the official model page and enter a read token. The app holds it in memory only during this download. You can also import the two ONNX files.</string>
+    <string name="asr_paxa_model_page">Open the official model page</string>
+    <string name="asr_paxa_read_token">Hugging Face read token</string>
+    <string name="translation_trial_title">Translation trial</string>
+    <string name="translation_trial_source">Text to translate</string>
+    <string name="translation_trial_first">First visible text: %1$d ms</string>
+    <string name="translation_trial_total">Full translation: %1$d ms</string>
+    <string name="translation_trial_empty">The selected engine returned no translation.</string>
+    <string name="translation_trial_start">Translate</string>
+    <string name="translation_trial_image_help">This backend translates images. Choose a local image to test OCR and translation together.</string>
+    <string name="translation_trial_choose_image">Choose image</string>
+    <string name="translation_trial_gemini_preset">Use Gemini Flash endpoint</string>
 </resources>

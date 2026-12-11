@@ -58,7 +58,8 @@ data class AsrSegmentationSettings(
 
 object AsrSegmentationPolicy {
     fun profile(settings: Settings): AsrSegmentationProfile? = when (settings.asrEngine) {
-        AsrEngineKind.SENSE_VOICE, AsrEngineKind.WHISPER, AsrEngineKind.TYPHOON_THAI -> AsrSegmentationProfile.ON_DEVICE
+        AsrEngineKind.SENSE_VOICE, AsrEngineKind.WHISPER, AsrEngineKind.TYPHOON_THAI,
+        AsrEngineKind.PAXA, AsrEngineKind.VISAI_STREAM, AsrEngineKind.VISAI_PERFORMANCE -> AsrSegmentationProfile.ON_DEVICE
         AsrEngineKind.ZIPFORMER -> AsrSegmentationProfile.ZIPFORMER
         AsrEngineKind.PARAFORMER_CLOUD -> if (settings.asrCloudProvider == AsrCloudProvider.OPENAI_COMPATIBLE) {
             when (settings.asrCloudConnections.openAiTransport) {

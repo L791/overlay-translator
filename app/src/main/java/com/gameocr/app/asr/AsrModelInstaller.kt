@@ -97,7 +97,10 @@ class AsrModelInstaller @Inject constructor(
     suspend fun downloadProbeUrl(model: AsrModelId): String =
         urlsFor(model, model.files.first(), settingsRepository.get().localLlmMirror).first()
 
-    fun download(model: AsrModelId): Flow<Progress> = channelFlow {
+    fun download(model: AsrModelId): Flow<Progress> = download(model, null)
+
+    internal fun download(model: AsrModelId, accessToken: String?): Flow<Progress> = channelFlow {
+        require(accessToken == null || model == AsrModelId.PAXA)
         val choice = settingsRepository.get().localLlmMirror
         val dir = modelDir(model).apply { mkdirs() }
         for (spec in model.files) {
@@ -109,14 +112,18 @@ class AsrModelInstaller @Inject constructor(
             }
             var lastError: Exception? = null
             var installed = false
-            for (url in urlsFor(model, spec, choice)) {
+            val urls = if (accessToken == null) urlsFor(model, spec, choice) else listOf(model.officialUrl(spec))
+            for (url in urls) {
                 try {
-                    downloader.download(url, dest, { file ->
+                    val verify: (File) -> String? = { file ->
                         trySend(Progress(spec.name, file.length(), spec.bytes, false, verifying = true))
                         validate(spec, file)
-                    }) { downloaded, total ->
+                    }
+                    val progress: (Long, Long) -> Unit = { downloaded, total ->
                         trySend(Progress(spec.name, downloaded, total, false))
                     }
+                    if (accessToken == null) downloader.download(url, dest, verify, progress)
+                    else downloader.downloadHuggingFace(url, dest, verify, accessToken, progress)
                     installed = true
                     send(Progress(spec.name, dest.length(), dest.length(), true))
                     break

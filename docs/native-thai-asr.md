@@ -1,0 +1,31 @@
+# 安卓泰语语音识别
+
+0.4.8-thai.2 在原有 Whisper、SenseVoice、Zipformer、Typhoon 和远程 ASR 之外，加入三个本地选项。新版仍基于 ciddwd 的屏译，保留原 [LICENSE](../LICENSE) 与 [NOTICE](../NOTICE)。
+
+| 选项 | 模型格式与后端 | 字幕发出方式 | 许可 |
+| --- | --- | --- | --- |
+| Paxa PoopeyASR INT8 | 约 50.5M 参数。21,302,790 字节的流式帧图加 35,663,421 字节的音节解码图。ONNX Runtime CPU，INT8 权重存储，图内反量化 | 640 ms 音频步进，保留 12 个帧组的上下文及最近 8 个音节，输出已确认文本草稿。Silero 用于停顿探测，整句提交给翻译 | 权重 CC BY-SA 4.0，官方代码 Apache-2.0 |
+| VISAI OpenSpeech Streaming | 同系列约 337M 参数，C5 FastConformer 图与导出前端图，约 1.06 GB，官方 FP32。ONNX Runtime CPU | 每 400 ms 分批编码，编码器状态及 CTC 重复折叠状态跨音频块保留，端点后完成该句 | 权重 CC BY-SA 4.0，官方代码 Apache-2.0 |
+| VISAI OpenSpeech Performance | 全上下文 FastConformer，交叉注意力、预填充和逐词 ONNX 图，约 1.75 GB，官方 FP32。ONNX Runtime CPU | VAD 结束该句后做宽度 4 的注意力搜索。用于离线高精度识别和直播整句识别 | 权重 CC BY-SA 4.0，官方代码 Apache-2.0 |
+
+Paxa 使用 16 kHz 单声道 PCM、128 维 Slaney log-mel、周期 Hann 和字符 CTC。其图输出包含边界判定及音节缓存。VISAI 的流式前端图输出 80 维特征，编码器处理 40 个特征帧并回传卷积和注意力状态；性能版由编码器直接读 PCM，再运行跨注意力与自回归解码，两个版本都按官方 SentencePiece 词表、byte fallback 和特殊 token 规则拼字。原 sherpa API 没有这两种打包格式的调度器，继续用 sherpa 的 Silero VAD，与 OCR 共用原有的 ARM64 ONNX Runtime 1.28.2。VISAI 的 FP32 版本使用预留内存检查；目前没有设备验证过的 VISAI INT8 版本。
+
+官方材料：[Paxa 源码和 ONNX 示例](https://github.com/paxalabs/paxa-poopeyasr/tree/26d86bd5278c104311cfb3eba140cbf1915dd7aa)、[Paxa 权重](https://huggingface.co/paxalabs/paxa-poopeyasr-50m)、[VISAI 推理服务](https://github.com/visai-ai/visai-openspeech-inference-server/tree/0e972c61dd02bb498faddd049de19e304f999ffe)、[VISAI 流式模型](https://huggingface.co/VISAI-AI/visai-openspeech-streaming-flash-preview)、[VISAI 离线模型](https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview)。
+
+## 下载和导入
+
+- 在「设置 → 语音识别」选择模型。尝试直播时可先选 Paxa INT8。两个 VISAI 模型各自有独立的下载、导入及删除按钮。
+- Paxa 在 Hugging Face 的原版 ONNX 下载需要先同意模型条款，然后使用有仓库读取权限的令牌。应用中的令牌只用于这次前台下载，不写入 WorkManager、设置、文件或请求 URL。离开设置页可取消下载，续传仍校验发行文件的固定 SHA-256。模型页可从下载对话框打开。
+- 若已下载或取得部署提供的 Paxa 包，解压后同时选择 `stream.int8.onnx` 与 `read.int8.onnx` 导入。也可用 `python3 -m pip install numpy onnx safetensors`，再运行 `bash tools/export-paxa-int8.sh` 从 Paxa 官方浏览器权重重建。生成的两份文件与官方 ONNX 字节一致。整段 `model.int8.onnx` 文件不用于这条流式路径。
+- VISAI Streaming 导入 `encoder_chunk_c5.fp32.onnx`、`frontend.fp32.onnx`、`spec.json` 与 `tokenizer.model`。VISAI Performance 导入 `encoder5.fp32.onnx`、`cross_kv3.fp32.onnx`、`dec_prefill_topk.fp32.onnx`、`dec_lean_topk.fp32.onnx`、`spec.json` 与 `tokenizer.model`。下载和导入锁定在 [清单](../app/src/main/java/com/gameocr/app/asr/AsrModelCatalog.kt) 的官方发布提交和哈希。
+- 可先用语音测试台选一个音频片段看识别原文，再开启悬浮球的播放音频翻译。泰语和英语混说时，Paxa 与 VISAI Streaming 自动识别。Performance 可另选泰语或自动。两款流式模型展示当前文本，Silero 边界后才调用翻译，避免反复对草稿计费。
+
+## 独立选择翻译
+
+「语音识别」独立于「翻译引擎」。可将三个 ASR 选项分别搭配本地 Hy-MT2 或 OpenAI 兼容的 Gemini Flash。设置中的「填入 Gemini Flash 地址」会配置 Google 的兼容端点与 `gemini-3.8-flash`，模型 ID 也可手改。切换到另一个域名时，设置表单清除原供应商的令牌字段，防止发错。填入你自己的 Gemini API Key 后可先试译，确认后保存。对应的 [Google 兼容接口说明](https://ai.google.dev/gemini-api/docs/openai)。
+
+「统一试译」使用当前表单和翻译路由。它记录第一段非空译文出现的时间和完整耗时。同步接口或命中本地记忆时，两者可能几乎相同。有道图片翻译选择本地图片，首段可见文本一同随图像接口返回。屏幕 OCR、原有模型管理与 API 设置继续沿用现有入口。
+
+## 验证边界
+
+版内选择的是 Paxa 官方 INT8 与 VISAI 官方 FP32。流式 VISAI 当前使用 CTC 贪心，不包含注意力版的实时 `<wait>` 解码和热词。Performance 版使用注意力离线搜索。桌面冒烟使用与应用相同的 Kotlin 识别器和实权重，测试统计区分音频时钟、计算耗时、字符错误率和进程 RSS。安卓编译和调试签名校验无法代替小米的真机安装、局域网或 Gemini 联调、耗电和长时间 HyperOS 后台运行。

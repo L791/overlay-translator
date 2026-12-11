@@ -18,7 +18,7 @@ Third-party runtime software
 
 The Android release runtime dependency graph and the native code built into the
 application include the principal projects below. Version numbers refer to the
-v0.4.8-thai.1 build configuration. Transitive modules belonging to the same project
+v0.4.8-thai.2 build configuration. Transitive modules belonging to the same project
 family are grouped together.
 
 Apache License 2.0
@@ -282,3 +282,20 @@ Additional optional downloads in the Thai live ASR edition
   https://huggingface.co/typhoon-ai/typhoon-whisper-turbo
   https://huggingface.co/Guohao2012/mascotai-typhoon-whisper-turbo-onnx
   https://opentyphoon.ai/tac
+
+Native Thai ASR additions
+=========================
+
+- Paxa PoopeyASR by Paxa Labs. The Android streaming adapter is adapted from
+  the official Apache-2.0 inference example. Model weights are CC BY-SA 4.0.
+  The app downloads the original INT8 stream and reader exports separately.
+  https://github.com/paxalabs/paxa-poopeyasr
+  https://huggingface.co/paxalabs/paxa-poopeyasr-50m
+
+- VISAI OpenSpeech by VISAI AI, offline Performance and Streaming research
+  preview weights, CC BY-SA 4.0. The Android adapter is derived from the
+  Apache-2.0 inference server. Model weights are separate downloads.
+  https://github.com/visai-ai/visai-openspeech-inference-server
+  https://huggingface.co/VISAI-AI/visai-openspeech-offline-flash-preview
+  https://huggingface.co/VISAI-AI/visai-openspeech-streaming-flash-preview
+  https://creativecommons.org/licenses/by-sa/4.0/

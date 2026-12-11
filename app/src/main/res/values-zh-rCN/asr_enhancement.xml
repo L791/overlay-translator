@@ -40,4 +40,17 @@
     <string name="asr_vad_threshold">人声检测阈值 %1$.2f</string>
     <string name="asr_input_gain">语音输入增益</string>
     <string name="asr_input_gain_factor">%1$d×</string>
+    <string name="asr_paxa_download">下载 Paxa INT8</string>
+    <string name="asr_paxa_download_help">在官方模型页同意访问条款后，填写只读令牌。令牌仅在这次下载时保留于内存。也可以在本地直接导入两份 ONNX 文件。</string>
+    <string name="asr_paxa_model_page">打开官方模型页</string>
+    <string name="asr_paxa_read_token">Hugging Face 只读令牌</string>
+    <string name="translation_trial_title">统一试译</string>
+    <string name="translation_trial_source">试译原文</string>
+    <string name="translation_trial_first">首字响应 %1$d ms</string>
+    <string name="translation_trial_total">完整耗时 %1$d ms</string>
+    <string name="translation_trial_empty">当前引擎未返回译文。</string>
+    <string name="translation_trial_start">开始试译</string>
+    <string name="translation_trial_image_help">当前后端直接翻译图片。请选择本地图片，同时测试 OCR 与翻译。</string>
+    <string name="translation_trial_choose_image">选择图片试译</string>
+    <string name="translation_trial_gemini_preset">填入 Gemini Flash 地址</string>
 </resources>

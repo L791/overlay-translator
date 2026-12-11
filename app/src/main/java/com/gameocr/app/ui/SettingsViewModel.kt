@@ -91,6 +91,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
+internal data class TranslationTrialResult(val text: String, val firstMs: Long?, val totalMs: Long)
+
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
@@ -123,6 +125,44 @@ class SettingsViewModel @Inject constructor(
     val modelDownloadWorkInfos: Flow<List<WorkInfo>> = modelDownloadManager.workInfos
 
     suspend fun load(): Settings = repo.get()
+
+    internal suspend fun runTranslationTrial(
+        settings: Settings,
+        source: String,
+        image: android.net.Uri?,
+    ): TranslationTrialResult {
+        val started = android.os.SystemClock.elapsedRealtime()
+        fun elapsed() = android.os.SystemClock.elapsedRealtime() - started
+        var first: Long? = null
+        var text = ""
+        if (image != null) {
+            val bitmap = withContext(Dispatchers.IO) {
+                val resolver = appContext.contentResolver
+                val options = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                checkNotNull(resolver.openInputStream(image)).use { android.graphics.BitmapFactory.decodeStream(it, null, options) }
+                require(options.outWidth > 0 && options.outHeight > 0) { "Unsupported image format." }
+                options.inJustDecodeBounds = false
+                options.inSampleSize = maxOf(1, (maxOf(options.outWidth, options.outHeight) + 1599) / 1600)
+                checkNotNull(resolver.openInputStream(image)).use {
+                    checkNotNull(android.graphics.BitmapFactory.decodeStream(it, null, options))
+                }
+            }
+            try {
+                text = routingTranslator.ocrAndTranslate(bitmap, settings).joinToString("\n") { it.second }
+                if (text.isNotBlank()) first = elapsed()
+            } finally {
+                bitmap.recycle()
+            }
+        } else {
+            routingTranslator.translateStream(source.trim(), settings).collect { chunk ->
+                if (chunk.isNotBlank()) {
+                    if (first == null) first = elapsed()
+                    text = chunk
+                }
+            }
+        }
+        return TranslationTrialResult(text, first, elapsed())
+    }
 
     internal suspend fun selectedLocalModel(settings: Settings): com.gameocr.app.llm.LocalModelEntry? {
         val id = selectedLocalModelId(settings) ?: return null
@@ -831,6 +871,8 @@ class SettingsViewModel @Inject constructor(
     internal suspend fun deleteAsrModel(model: com.gameocr.app.asr.AsrModelId) {
         asrModelInstaller.delete(model)
     }
+
+    internal fun downloadPaxa(token: String) = asrModelInstaller.download(com.gameocr.app.asr.AsrModelId.PAXA, token)
 
     internal suspend fun downloadAsrModel(
         model: com.gameocr.app.asr.AsrModelId,

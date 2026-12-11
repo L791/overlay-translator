@@ -16,6 +16,7 @@ data class AsrModelFile(
     val name: String,
     val bytes: Long,
     val sha256: String,
+    val remoteName: String = name,
 )
 
 enum class AsrModelId(
@@ -126,13 +127,46 @@ enum class AsrModelId(
             AsrModelFile("turbo-decoder.int8.onnx", 361_070_805L, "e4fd0684f1eda9425ae4953478488f73e32031999e02143ef36ef51d31d92e59"),
             AsrModelFile("turbo-tokens.txt", 816_730L, "b34b360dbb493e781e479794586d661700670d65564001f23024971d1f2fa126"),
         ),
+    ),
+    PAXA(
+        displayName = "Paxa PoopeyASR INT8",
+        repo = "paxalabs/paxa-poopeyasr-50m",
+        revision = "8663a4bceb31ca0c7993a786dd1ea7fbb418c220",
+        files = listOf(
+            AsrModelFile("stream.int8.onnx", 21_302_790L, "588181a6914a7c1aac802a1068f00d8db150c0959edb38fbfe15b0f4019ec35a", remoteName = "onnx/stream.int8.onnx"),
+            AsrModelFile("read.int8.onnx", 35_663_421L, "5f7baa8dbaf9a244bd5afb676e9f6ab7a611c6b64c19e959ea6e6751eb94708b", remoteName = "onnx/read.int8.onnx"),
+        ),
+    ),
+    VISAI_STREAM(
+        displayName = "VISAI OpenSpeech Streaming",
+        repo = "VISAI-AI/visai-openspeech-streaming-flash-preview",
+        revision = "93cbdbd9dc1fd3ffa34805691e7292d88af710c7",
+        files = listOf(
+            AsrModelFile("encoder_chunk_c5.fp32.onnx", 1_054_128_518L, "5216e6cec2fefaac99fd6243f0b122b0d76a7bdb9d8b69073e0165d3ff2ef450"),
+            AsrModelFile("frontend.fp32.onnx", 1_147_710L, "ce652eb1c30328b60a1c20381640552dd66f8dae03c2b59b7331f315cbf1e2aa"),
+            AsrModelFile("spec.json", 212_593L, "03d1594837955c6272ecdde15e845ee01c788e5077965c354b735856502e1c2f"),
+            AsrModelFile("tokenizer.model", 437_113L, "09932f3fff6cd869cc91de5bfb4f76599bff373e22bc1d26fe334a21dba3775f"),
+        ),
+    ),
+    VISAI_PERFORMANCE(
+        displayName = "VISAI OpenSpeech Performance",
+        repo = "VISAI-AI/visai-openspeech-offline-flash-preview",
+        revision = "3305a4c99d3a6d33aa0a28a1faa88b3fd78959f5",
+        files = listOf(
+            AsrModelFile("encoder5.fp32.onnx", 1_055_311_297L, "1968147fc2b1bb89e7d4e1cb6fed236a36dcccde36814104a5ec8277911fd514"),
+            AsrModelFile("cross_kv3.fp32.onnx", 28_375_997L, "2be9d200a3e34daefee02a29148dabb9ea10e6fd6745de46437e091c75b5492d"),
+            AsrModelFile("dec_prefill_topk.fp32.onnx", 334_949_078L, "f46af1f219ea55a4b7f7284cfae9f174327ce5e3c594015a79d5072b6fa23537"),
+            AsrModelFile("dec_lean_topk.fp32.onnx", 334_897_157L, "8fb822ff5c771cda95683aac03fa10119922fbac101d5abd6861e571b67ba293"),
+            AsrModelFile("spec.json", 213_429L, "dbffe1b3eb828259fae4aa581bc51bb5b897a01f63eadbfc13a003c4f6c802f2"),
+            AsrModelFile("tokenizer.model", 437_113L, "09932f3fff6cd869cc91de5bfb4f76599bff373e22bc1d26fe334a21dba3775f"),
+        ),
     );
 
     val totalBytes: Long get() = files.sumOf { it.bytes }
 
-    fun officialUrl(file: AsrModelFile): String = "https://huggingface.co/$repo/resolve/$revision/${file.name}"
+    fun officialUrl(file: AsrModelFile): String = "https://huggingface.co/$repo/resolve/$revision/${file.remoteName}"
 
-    fun mirrorUrl(file: AsrModelFile): String = "https://hf-mirror.com/$repo/resolve/$revision/${file.name}"
+    fun mirrorUrl(file: AsrModelFile): String = "https://hf-mirror.com/$repo/resolve/$revision/${file.remoteName}"
 
     companion object {
         /** The on-device model for an engine selection, or null for a cloud engine. */
@@ -140,6 +174,9 @@ enum class AsrModelId(
             AsrEngineKind.SENSE_VOICE -> SENSE_VOICE
             AsrEngineKind.ZIPFORMER -> ZIPFORMER
             AsrEngineKind.TYPHOON_THAI -> TYPHOON_THAI
+            AsrEngineKind.PAXA -> PAXA
+            AsrEngineKind.VISAI_STREAM -> VISAI_STREAM
+            AsrEngineKind.VISAI_PERFORMANCE -> VISAI_PERFORMANCE
             AsrEngineKind.WHISPER -> when (variant) {
                 AsrWhisperVariant.TINY -> WHISPER_TINY
                 AsrWhisperVariant.BASE -> WHISPER_BASE

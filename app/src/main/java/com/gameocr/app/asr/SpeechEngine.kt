@@ -94,6 +94,11 @@ internal object SpeechEngineFactory {
             AsrModelId.WHISPER_MEDIUM, AsrModelId.WHISPER_LARGE_V3, AsrModelId.WHISPER_TURBO,
             AsrModelId.WHISPER_TYPHOON_TURBO ->
                 createWhisper(WhisperFiles.fromPreset(dir, model), language, assets, sink, metrics, durations)
+            AsrModelId.PAXA -> NativeThaiSpeechEngine.open(assets, durations, sink, metrics) { PaxaStream.open(dir) }
+            AsrModelId.VISAI_STREAM -> NativeThaiSpeechEngine.open(assets, durations, sink, metrics) { VisaiStream.open(dir) }
+            AsrModelId.VISAI_PERFORMANCE -> NativeThaiSpeechEngine.open(assets, durations, sink, metrics) {
+                VisaiAttention.open(dir, language.code)
+            }
             AsrModelId.TYPHOON_THAI -> {
                 val vad = Vad(assetManager = assets, config = AsrVadPolicy.config(durations))
                 try {

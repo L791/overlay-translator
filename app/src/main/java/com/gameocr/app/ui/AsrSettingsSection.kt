@@ -177,6 +177,9 @@ internal fun AsrSettingsSection(
             modifier = Modifier.fillMaxWidth(),
         ) {
             listOf(
+                AsrEngineKind.PAXA to "Paxa PoopeyASR INT8",
+                AsrEngineKind.VISAI_STREAM to "VISAI Streaming",
+                AsrEngineKind.VISAI_PERFORMANCE to "VISAI Performance",
                 AsrEngineKind.SENSE_VOICE to "SenseVoice",
                 AsrEngineKind.ZIPFORMER to "Zipformer",
                 AsrEngineKind.WHISPER to "Whisper",
@@ -317,6 +320,8 @@ private fun OnDeviceModelSection(
     var importingModel by remember { mutableStateOf<AsrModelId?>(null) }
     val importing = importingModel == model
     var confirmDelete by remember { mutableStateOf(false) }
+    var askPaxaToken by remember { mutableStateOf(false) }
+    var paxaProgress by remember { mutableStateOf<com.gameocr.app.asr.AsrModelInstaller.Progress?>(null) }
     suspend fun refresh(target: AsrModelId) {
         val ready = withContext(Dispatchers.IO) { viewModel.asrModelReady(target) }
         readiness = readiness + (target to ready)
@@ -326,15 +331,15 @@ private fun OnDeviceModelSection(
     val selectedWork = AsrModelWorkUi.latest(workInfos, ModelDownloadSpec.asr(model), workIds[model])
     val active = selectedWork?.takeIf { !it.state.isFinished }
     val ownProgress = AsrModelWorkUi.ownProgress(active, ModelDownloadSpec.asr(model))
-    val downloaded = active?.progress?.takeIf { ownProgress && it.keyValueMap.containsKey(ModelDownloadWorker.KEY_DOWNLOADED) }
+    val downloaded = paxaProgress?.downloaded ?: active?.progress?.takeIf { ownProgress && it.keyValueMap.containsKey(ModelDownloadWorker.KEY_DOWNLOADED) }
         ?.getLong(ModelDownloadWorker.KEY_DOWNLOADED, 0L)
-    val total = active?.progress?.getLong(ModelDownloadWorker.KEY_TOTAL, -1L)?.takeIf { ownProgress && it > 0 }
+    val total = paxaProgress?.total ?: active?.progress?.getLong(ModelDownloadWorker.KEY_TOTAL, -1L)?.takeIf { ownProgress && it > 0 }
     val modelState = AsrModelUiPolicy.state(
         ready = readiness[model] == true,
         failed = selectedWork?.state == WorkInfo.State.FAILED || model in failures,
         downloaded = downloaded, total = total,
         busy = active != null || model in startingModels,
-        verifying = ownProgress && active?.state == WorkInfo.State.RUNNING && active.progress.getBoolean(ModelDownloadWorker.KEY_VERIFYING, false),
+        verifying = paxaProgress?.verifying == true || ownProgress && active?.state == WorkInfo.State.RUNNING && active.progress.getBoolean(ModelDownloadWorker.KEY_VERIFYING, false),
         importing = importing,
         checking = readiness[model] == null || (selectedWork?.state == WorkInfo.State.SUCCEEDED && checkedWorkIds[model] != selectedWork.id),
     )
@@ -370,6 +375,31 @@ private fun OnDeviceModelSection(
         }
     }
 
+    if (askPaxaToken) {
+        PaxaDownloadDialog(
+            onDismiss = { askPaxaToken = false },
+            onDownload = { token ->
+                askPaxaToken = false
+                val target = AsrModelId.PAXA
+                startingModels = startingModels + target
+                failures = failures - target
+                scope.launch {
+                    try {
+                        viewModel.downloadPaxa(token).collect { paxaProgress = it }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        failures = failures + (target to (error.message ?: error.javaClass.simpleName))
+                    } finally {
+                        paxaProgress = null
+                        startingModels = startingModels - target
+                        refresh(target)
+                    }
+                }
+            },
+        )
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ModelVersionRow(model.displayName)
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -390,6 +420,10 @@ private fun OnDeviceModelSection(
                 enabled = settings != null && AsrModelUiPolicy.canDownload(modelState),
                 onClick = {
                     val target = model
+                    if (target == AsrModelId.PAXA) {
+                        askPaxaToken = true
+                        return@Button
+                    }
                     requestModelDownload(target.displayName) {
                         failures = failures - target
                         startingModels = startingModels + target
@@ -662,7 +696,8 @@ private fun RecognitionHintRows(settings: Settings, save: ((Settings) -> Setting
 @Composable
 private fun SegmentationRows(settings: Settings, profile: AsrSegmentationProfile, save: ((Settings) -> Settings) -> Unit) {
     val durations = settings.asrSegmentation.forProfile(profile)
-    if (settings.asrEngine in setOf(AsrEngineKind.WHISPER, AsrEngineKind.TYPHOON_THAI) ||
+    if (settings.asrEngine in setOf(AsrEngineKind.WHISPER, AsrEngineKind.TYPHOON_THAI, AsrEngineKind.PAXA,
+        AsrEngineKind.VISAI_STREAM, AsrEngineKind.VISAI_PERFORMANCE) ||
         profile == AsrSegmentationProfile.HTTP) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(R.string.asr_thai_live to AsrSegmentDurations.THAI_LIVE,

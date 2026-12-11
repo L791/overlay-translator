@@ -43,6 +43,27 @@ class ModelFileDownloader @Inject constructor(baseClient: OkHttpClient) {
         destination: File,
         validate: (File) -> String?,
         onProgress: (Long, Long) -> Unit,
+    ) = transfer(url, destination, validate, null, onProgress)
+
+    internal suspend fun downloadHuggingFace(
+        url: String,
+        destination: File,
+        validate: (File) -> String?,
+        accessToken: String,
+        onProgress: (Long, Long) -> Unit,
+    ) {
+        val parsed = okhttp3.HttpUrl.Companion.run { url.toHttpUrlOrNull() }
+        require(parsed?.scheme == "https" && parsed.host == "huggingface.co" && parsed.port == 443)
+        require(accessToken.isNotBlank() && accessToken.none(Char::isWhitespace))
+        transfer(url, destination, validate, accessToken, onProgress)
+    }
+
+    private suspend fun transfer(
+        url: String,
+        destination: File,
+        validate: (File) -> String?,
+        accessToken: String?,
+        onProgress: (Long, Long) -> Unit,
     ) = locks.getOrPut(destination.canonicalPath) { Mutex() }.withLock {
         val tmp = File(destination.parentFile, destination.name + ".tmp")
         val sidecar = File(tmp.path + ".metadata")
@@ -50,7 +71,7 @@ class ModelFileDownloader @Inject constructor(baseClient: OkHttpClient) {
         var saved = readMetadata(sidecar)
         var remote: Metadata? = null
         if (tmp.length() > 0) {
-            remote = withResponse(request(url).head().build()) { response ->
+            remote = withResponse(request(url, accessToken).head().build()) { response ->
                 when (response.code) {
                     200 -> metadata(response, key)
                     405, 501 -> null // HEAD unsupported: a conditional GET can still resume.
@@ -70,7 +91,7 @@ class ModelFileDownloader @Inject constructor(baseClient: OkHttpClient) {
         var validator = remote?.etag ?: saved?.etag
         // One protocol recovery only. Worker retries must not replay a permanently invalid offset.
         for (recovery in 0..1) {
-            val builder = request(url)
+            val builder = request(url, accessToken)
             HttpResumePolicy.rangeHeader(offset)?.let { builder.header("Range", it) }
             if (offset > 0) validator?.let { builder.header("If-Range", it) }
             try {
@@ -148,7 +169,7 @@ class ModelFileDownloader @Inject constructor(baseClient: OkHttpClient) {
                     return@withLock
                 }
                 // Some CDNs omit Content-Range on 416. Re-read HEAD instead of assuming corruption.
-                remote = withResponse(request(url).head().build()) { response ->
+                remote = withResponse(request(url, accessToken).head().build()) { response ->
                     if (response.code == 200) metadata(response, key) else null
                 }
                 saved = readMetadata(sidecar)
@@ -173,7 +194,8 @@ class ModelFileDownloader @Inject constructor(baseClient: OkHttpClient) {
         }
     }
 
-    private fun request(url: String): Request.Builder = Request.Builder().url(url)
+    private fun request(url: String, accessToken: String?): Request.Builder = Request.Builder().url(url)
+        .apply { if (accessToken != null) header("Authorization", "Bearer $accessToken") }
         .header("Accept-Encoding", "identity")
         .tag(HttpBodyLogPolicy::class.java, HttpBodyLogPolicy.METADATA_ONLY)
 
