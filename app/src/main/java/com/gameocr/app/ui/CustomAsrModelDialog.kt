@@ -7,9 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -76,11 +73,11 @@ internal fun CustomAsrModelDialog(
         if (it != null) importModel(emptyList(), it)
     }
 
-    AlertDialog(
+    CatalystAlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
         title = { Text(stringResource(R.string.asr_custom_title)) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.asr_custom_backend))
                 Text(stringResource(R.string.asr_custom_instructions))
                 OutlinedTextField(name, { name = it }, enabled = !busy, singleLine = true,
@@ -114,7 +111,7 @@ internal fun CustomAsrModelDialog(
         confirmButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
     )
     pendingDelete?.let { model ->
-        AlertDialog(
+        CatalystAlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text(stringResource(R.string.asr_custom_delete_confirm, model.name)) },
             confirmButton = {

@@ -18,7 +18,7 @@ Third-party runtime software
 
 The Android release runtime dependency graph and the native code built into the
 application include the principal projects below. Version numbers refer to the
-v0.4.8 build configuration. Transitive modules belonging to the same project
+v0.4.8-thai.1 build configuration. Transitive modules belonging to the same project
 family are grouped together.
 
 Apache License 2.0
@@ -266,7 +266,6 @@ Additional optional downloads in the Thai live ASR edition
 
 - OpenAI Whisper Small, Medium, Large-v3 and Turbo, multilingual INT8 ONNX
   exports for sherpa-onnx. Model license: MIT. These weights are not in the APK.
-  https://github.com/openai/whisper/blob/main/LICENSE
   https://huggingface.co/csukuangfj/sherpa-onnx-whisper-small
   https://huggingface.co/csukuangfj/sherpa-onnx-whisper-medium
   https://huggingface.co/csukuangfj/sherpa-onnx-whisper-large-v3

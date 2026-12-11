@@ -29,7 +29,9 @@ class CloudSpeechProviderTest {
             Case(AsrCloudProvider.OPENAI_COMPATIBLE, connections, true),
             Case(AsrCloudProvider.OPENAI_COMPATIBLE, connections.copy(openAiModel = " "), false),
             Case(AsrCloudProvider.OPENAI_COMPATIBLE, connections.copy(openAiBaseUrl = "not a url"), false),
-            Case(AsrCloudProvider.OPENAI_COMPATIBLE, connections.copy(openAiApiKey = ""), false),
+            Case(AsrCloudProvider.OPENAI_COMPATIBLE, connections.copy(openAiApiKey = ""), true),
+            Case(AsrCloudProvider.OPENAI_COMPATIBLE, connections.copy(openAiApiKey = "",
+                openAiTransport = OpenAiAsrTransport.REALTIME_TRANSCRIPTION), false),
         ).forEach { case ->
             val settings = Settings(asrEngine = AsrEngineKind.PARAFORMER_CLOUD, asrCloudProvider = case.provider,
                 tencentSecretId = "test-id", tencentSecretKey = case.secretKey, asrCloudConnections = case.config, asrDashScopeApiKey = "ali-key")

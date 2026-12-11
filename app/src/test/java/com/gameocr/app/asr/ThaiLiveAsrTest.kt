@@ -9,6 +9,7 @@ import com.gameocr.app.data.AsrWhisperVariant
 import com.gameocr.app.data.OpenAiAsrTransport
 import com.gameocr.app.data.Settings
 import com.gameocr.app.data.SettingsFieldPolicy
+import okhttp3.MultipartBody
 import okio.Buffer
 import org.junit.Assert.*
 import org.junit.Test
@@ -24,9 +25,11 @@ class ThaiLiveAsrTest {
         val request = OpenAiAsrProtocol.request(connection, settings.recognitionLanguage(), ByteArray(3200))
         assertEquals("http://192.168.1.10:8000/v1/audio/transcriptions", request.url.toString())
         assertNull(request.header("Authorization"))
-        val multipart = Buffer().also { request.body!!.writeTo(it) }.readUtf8()
-        assertTrue(multipart.contains("name=\"language\"\r\n\r\nth"))
-        assertTrue(multipart.contains("RIFF"))
+        val parts = (request.body as MultipartBody).parts
+        val languagePart = parts.single { it.headers?.get("Content-Disposition") == "form-data; name=\"language\"" }
+        assertEquals("th", Buffer().also(languagePart.body::writeTo).readUtf8())
+        val filePart = parts.single { it.body.contentType()?.toString() == "audio/wav" }
+        assertEquals("RIFF", Buffer().also(filePart.body::writeTo).readUtf8(4))
         assertNotNull(SpeechStartPolicy.blockReason(settings.copy(asrCloudConnections =
             connection.copy(openAiTransport = OpenAiAsrTransport.REALTIME_TRANSCRIPTION)), null))
         assertNotEquals(SpeechStartPolicy.engineKey(settings), SpeechStartPolicy.engineKey(settings.copy(

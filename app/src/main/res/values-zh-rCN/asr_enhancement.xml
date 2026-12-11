@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="asr_custom_title">自定义语音识别模型</string>
-    <string name="asr_custom_backend">Whisper · sherpa-onnx（ONNX）</string>
+    <string name="asr_custom_backend">Whisper（sherpa-onnx / ONNX）</string>
     <string name="asr_custom_instructions">选择同一份 sherpa 多语种 Whisper 导出的编码器 ONNX、解码器 ONNX 和 tokens TXT。目录同时含 FP32 和 INT8 时，请单独选择文件。导入前会尝试在本机解码校验。</string>
     <string name="asr_custom_name">模型名称（选填）</string>
     <string name="asr_custom_files">选择文件</string>
     <string name="asr_custom_folder">选择目录</string>
     <string name="asr_custom_working">正在复制并校验模型…</string>
-    <string name="asr_custom_details">%1$.1f MiB · %2$d 种语言</string>
+    <string name="asr_custom_details">%1$.1f MiB（%2$d 种语言）</string>
     <string name="asr_custom_selected">当前使用</string>
     <string name="asr_custom_select">使用模型</string>
     <string name="asr_custom_delete">删除</string>
@@ -29,7 +29,7 @@
     <string name="asr_trial_no_speech">未识别到语音。</string>
     <string name="asr_trial_copy_original">复制原文</string>
     <string name="asr_trial_copy_translation">复制译文</string>
-    <string name="asr_trial_timing">加载 %1$d ms · 识别 %2$d ms · 翻译 %3$d ms · 总计 %4$d ms</string>
+    <string name="asr_trial_timing">加载 %1$d ms, 识别 %2$d ms, 翻译 %3$d ms, 总计 %4$d ms</string>
     <string name="asr_http_help">填写电脑局域网地址，例如 http://192.168.1.10:8000/v1。服务器允许匿名时可留空 API Key。测试会发送 1 秒静音。</string>
     <string name="asr_http_test">测试音频转写连接</string>
     <string name="asr_http_ok">音频转写端点已返回有效响应。</string>
