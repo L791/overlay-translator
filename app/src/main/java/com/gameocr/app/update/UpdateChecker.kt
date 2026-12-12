@@ -43,14 +43,18 @@ class UpdateChecker @Inject constructor(
                 val parsed = json.decodeFromString(GithubRelease.serializer(), body)
                 val latestVersion = stripV(parsed.tagName)
                 val currentVersion = BuildConfig.VERSION_NAME
-                val hasUpdate = isNewerUpstreamRelease(latestVersion, currentVersion)
+                val expected = "ScreenTranslator-$latestVersion-arm64.apk"
+                val tag = parsed.tagName
+                require(tag == "v$latestVersion" && thaiVersion(latestVersion) != null)
+                require(parsed.htmlUrl == "$RELEASE_PAGE_URL/tag/$tag")
                 val apkUrl = parsed.assets
-                    .firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
+                    .firstOrNull { it.name == expected &&
+                        it.browserDownloadUrl == "$RELEASE_PAGE_URL/download/$tag/$expected" }
                     ?.browserDownloadUrl
                 UpdateInfo(
                     currentVersion = currentVersion,
                     latestVersion = latestVersion,
-                    hasUpdate = hasUpdate,
+                    hasUpdate = apkUrl != null && isNewerThaiRelease(latestVersion, currentVersion),
                     releaseUrl = parsed.htmlUrl,
                     apkUrl = apkUrl,
                     changelog = parsed.body?.takeIf { it.isNotBlank() }
@@ -63,12 +67,24 @@ class UpdateChecker @Inject constructor(
         if (tag.startsWith("v", ignoreCase = true)) tag.substring(1) else tag
 
     companion object {
-        // 主仓库 owner/repo —— 与 README badge URL 一致
+        // Only the signed Thai channel. Never offer an upstream APK as an update.
         private const val LATEST_RELEASE_URL =
-            "https://api.github.com/repos/ciddwd/overlay-translator/releases/latest"
+            "https://api.github.com/repos/L791/overlay-translator/releases/latest"
         const val RELEASE_PAGE_URL =
-            "https://github.com/ciddwd/overlay-translator/releases/latest"
+            "https://github.com/L791/overlay-translator/releases"
     }
+}
+
+private fun thaiVersion(value: String): List<Int>? {
+    val match = Regex("""(\d+)\.(\d+)\.(\d+)-thai\.(\d+)""").matchEntire(value) ?: return null
+    return match.groupValues.drop(1).map { it.toIntOrNull() ?: return null }
+}
+
+internal fun isNewerThaiRelease(latest: String, current: String): Boolean {
+    val next = thaiVersion(latest) ?: return false
+    val installed = thaiVersion(current) ?: return false
+    for (i in next.indices) if (next[i] != installed[i]) return next[i] > installed[i]
+    return false
 }
 
 /** The fork's build suffix identifies a local build of the same upstream version. */

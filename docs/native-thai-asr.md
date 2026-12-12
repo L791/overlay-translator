@@ -46,16 +46,4 @@ Paxa 使用 16 kHz 单声道 PCM、128 维 Slaney log-mel、周期 Hann 和字�
 
 ## 覆盖更新和旧模型迁移
 
-固定更新渠道使用 `com.gameocr.app.thai.stable`。发布时使用同一签名证书并递增版本号，让 Android 在覆盖更新时保留该应用的设置、已装模型及其他应用数据。`tools/init-thai-update-signing.sh` 仅在首次建立更新渠道时运行，接收仓库外的一个新私有目录。把生成的公开证书摘要提交到仓库。私钥和密码仅保存在受访问控制的备份中。已经固定证书时，脚本拒绝生成替代签名，构建也会拒绝签名不符的 APK。
-
-```sh
-export THAI_SIGNING_FILE=/private/location/thai-updates.p12
-export THAI_SIGNING_PASSWORD_FILE=/private/location/password
-./gradlew --no-daemon --no-configuration-cache -PthaiUpdate=true :app:assembleDebug
-```
-
-`.4` 和 `.5` 是早期测试渠道，Android 将它们和固定更新渠道识别为不同应用。它们的私有模型可在授权的 Android 调试 Shell 中使用 `tools/export-legacy-thai-models.sh` 导出到 `Download/ThaiScreenTranslator-Models`。保留旧版，导入或测试通过后再决定是否移除。脚本只枚举这两个调试渠道的模型文件，原数据保持在原安装中。不同模型、版本和 APK 的文件分目录保存，重复执行时会核对已导出的文件。空白或未写完的文件不会当作导出成功。
-
-通过已配对的 ADB 执行 `adb shell sh < tools/export-legacy-thai-models.sh`，或用已授权的 Shizuku `rish` 执行脚本。使用手机无线调试时，可以通过同一手机上的终端与系统配对。设备禁用 `run-as` 时，脚本会提示无法读取旧版。把导出的 `.gguf` 通过「模型管理 → 导入 GGUF 模型」导入。在「语音识别」选择对应模型，再从同一模型的同一版本目录选中所有要求的文件进行本地导入。
-
-截图里「导出设置」生成的是独立设置包，包含可迁移设置、预设、术语和字体。API Key 和模型权重需要分别处理。
+当前渠道请看 [正式版更新与旧模型恢复](thai-stable.md)。早期版本使用过不同的包名和签名。请先保留所有已安装版本及模型。

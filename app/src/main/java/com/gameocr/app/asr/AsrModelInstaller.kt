@@ -63,7 +63,7 @@ class AsrModelInstaller @Inject constructor(
 
     private val root: File get() = File(context.filesDir, "asr")
     /** Serializes import, delete and the final install step so a model dir is never half-replaced. */
-    private val installLock = Mutex()
+    private val locks = AsrModelId.entries.associateWith { Mutex() }
     private val releasers = CopyOnWriteArrayList<suspend (AsrModelId) -> Unit>()
 
     /**
@@ -89,7 +89,11 @@ class AsrModelInstaller @Inject constructor(
     /** Returns the installed directory, or null while any pinned file is missing. */
     fun checkInstalled(model: AsrModelId): File? {
         val dir = modelDir(model)
-        return dir.takeIf { model.files.all { File(dir, it.name).length() == it.bytes } }
+        return dir.takeIf { model.files.all { File(dir, it.name).let { file -> file.isFile && file.length() == it.bytes } } }
+    }
+
+    suspend fun recoverLocal(model: AsrModelId) = locks.getValue(model).withLock {
+        AsrModelFiles.recover(modelDir(model), model.files)
     }
 
     fun installedBytes(model: AsrModelId): Long = if (checkInstalled(model) != null) model.totalBytes else 0L
@@ -101,46 +105,49 @@ class AsrModelInstaller @Inject constructor(
 
     internal fun download(model: AsrModelId, accessToken: String?): Flow<Progress> = channelFlow {
         require(accessToken == null || model == AsrModelId.PAXA)
-        val choice = settingsRepository.get().localLlmMirror
-        val dir = modelDir(model).apply { mkdirs() }
-        for (spec in model.files) {
-            send(Progress(spec.name, 0, spec.bytes, false))
-            val dest = File(dir, spec.name)
-            if (dest.length() == spec.bytes) {
-                send(Progress(spec.name, spec.bytes, spec.bytes, true))
-                continue
-            }
-            var lastError: Exception? = null
-            var installed = false
-            val urls = if (accessToken == null) urlsFor(model, spec, choice) else listOf(model.officialUrl(spec))
-            for (url in urls) {
-                try {
-                    val verify: (File) -> String? = { file ->
-                        trySend(Progress(spec.name, file.length(), spec.bytes, false, verifying = true))
-                        validate(spec, file)
-                    }
-                    val progress: (Long, Long) -> Unit = { downloaded, total ->
-                        trySend(Progress(spec.name, downloaded, total, false))
-                    }
-                    if (accessToken == null) downloader.download(url, dest, verify, progress)
-                    else downloader.downloadHuggingFace(url, dest, verify, accessToken, progress)
-                    installed = true
-                    send(Progress(spec.name, dest.length(), dest.length(), true))
-                    break
-                } catch (t: Exception) {
-                    if (t is CancellationException) throw t
-                    lastError = t
-                    if (!ModelDownloadWorkPolicy.mayTryAnotherSource(t)) throw t
-                    Timber.w(t, "[asr-model] source failed model=%s url=%s", model.name, url)
+        locks.getValue(model).withLock {
+            AsrModelFiles.recover(modelDir(model), model.files)
+            val choice = settingsRepository.get().localLlmMirror
+            val dir = modelDir(model).apply { mkdirs() }
+            for (spec in model.files) {
+                send(Progress(spec.name, 0, spec.bytes, false))
+                val dest = File(dir, spec.name)
+                if (dest.length() == spec.bytes) {
+                    send(Progress(spec.name, spec.bytes, spec.bytes, true))
+                    continue
                 }
+                check(!dest.exists()) { "An existing model file has an unexpected size. It was kept intact." }
+                var lastError: Exception? = null
+                var installed = false
+                val urls = if (accessToken == null) urlsFor(model, spec, choice) else listOf(model.officialUrl(spec))
+                for (url in urls) {
+                    try {
+                        val verify: (File) -> String? = { file ->
+                            trySend(Progress(spec.name, file.length(), spec.bytes, false, verifying = true))
+                            validate(spec, file)
+                        }
+                        val progress: (Long, Long) -> Unit = { downloaded, total ->
+                            trySend(Progress(spec.name, downloaded, total, false))
+                        }
+                        if (accessToken == null) downloader.download(url, dest, verify, progress)
+                        else downloader.downloadHuggingFace(url, dest, verify, accessToken, progress)
+                        installed = true
+                        send(Progress(spec.name, dest.length(), dest.length(), true))
+                        break
+                    } catch (t: Exception) {
+                        if (t is CancellationException) throw t
+                        lastError = t
+                        if (!ModelDownloadWorkPolicy.mayTryAnotherSource(t)) throw t
+                        Timber.w(t, "[asr-model] source failed model=%s url=%s", model.name, url)
+                    }
+                }
+                if (!installed) throw lastError ?: IllegalStateException("No download source for ${spec.name}")
             }
-            if (!installed) throw lastError ?: IllegalStateException("No download source for ${spec.name}")
         }
-        removeOtherRevisions(model)
     }.flowOn(Dispatchers.IO)
 
     /** Releases an active recognizer first, then removes every revision of [model]. */
-    suspend fun delete(model: AsrModelId): Boolean = installLock.withLock {
+    suspend fun delete(model: AsrModelId): Boolean = locks.getValue(model).withLock {
         releaseActive(model)
         withContext(Dispatchers.IO) { File(root, model.name.lowercase()).deleteRecursively() }
     }
@@ -152,22 +159,33 @@ class AsrModelInstaller @Inject constructor(
      * model, after any active recognizer has released it. A failure leaves the old files intact.
      */
     internal suspend fun import(model: AsrModelId, sources: List<AsrImportSource>): AsrImportResult {
+        return locks.getValue(model).withLock {
+            try {
+                AsrModelFiles.recover(modelDir(model), model.files)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                return@withLock AsrImportResult.Failed(error)
+            }
+            if (checkInstalled(model) != null) return@withLock AsrImportResult.Imported
+            installMissing(model, sources)
+        }
+    }
+
+    private suspend fun installMissing(model: AsrModelId, sources: List<AsrImportSource>): AsrImportResult {
         val matched = when (val match = AsrImportPolicy.match(model, sources)) {
             is AsrImportPolicy.Match.Missing -> return AsrImportResult.MissingFile(match.name)
             is AsrImportPolicy.Match.Matched -> match.files
         }
         val staging = File(root, ".import-${model.name.lowercase()}-${UUID.randomUUID()}")
         try {
-            AsrModelFiles.stageVerified(matched, staging)?.let { mismatch ->
+            AsrModelFiles.stageVerified(matched, staging, modelDir(model))?.let { mismatch ->
                 Timber.w("[asr-model] import rejected model=%s file=%s reason=%s", model.name, mismatch.name, mismatch.reason)
                 return mismatch
             }
-            installLock.withLock {
-                releaseActive(model)
-                withContext(Dispatchers.IO) {
-                    AsrModelFiles.installStaged(staging, modelDir(model))
-                    removeOtherRevisions(model)
-                }
+            releaseActive(model)
+            withContext(Dispatchers.IO) {
+                AsrModelFiles.installStaged(staging, modelDir(model))
             }
             Timber.i("[asr-model] imported model=%s", model.name)
             return AsrImportResult.Imported
@@ -179,12 +197,6 @@ class AsrModelInstaller @Inject constructor(
         } finally {
             withContext(Dispatchers.IO + NonCancellable) { staging.deleteRecursively() }
         }
-    }
-
-    private fun removeOtherRevisions(model: AsrModelId) {
-        File(root, model.name.lowercase()).listFiles()
-            ?.filter { it.isDirectory && it.name != model.revision }
-            ?.forEach { it.deleteRecursively() }
     }
 
     companion object {

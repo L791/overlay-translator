@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.work.WorkInfo
 import com.gameocr.app.R
 import com.gameocr.app.asr.AsrImportResult
+import com.gameocr.app.asr.RecoveryStatus
 import com.gameocr.app.asr.AsrModelId
 import com.gameocr.app.asr.customWhisperId
 import com.gameocr.app.data.AsrDisplayPolicy
@@ -349,6 +350,15 @@ private fun OnDeviceModelSection(
         checking = readiness[model] == null || (selectedWork?.state == WorkInfo.State.SUCCEEDED && checkedWorkIds[model] != selectedWork.id),
     )
     LaunchedEffect(model, selectedWork?.id, selectedWork?.state) {
+        if (active == null && !importing) {
+            try {
+                viewModel.recoverAsrModel(model)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                failures = failures + (model to resources.getString(R.string.recovery_failed))
+            }
+        }
         refresh(model)
         checkedWorkIds = checkedWorkIds + (model to selectedWork?.id)
     }
@@ -378,6 +388,64 @@ private fun OnDeviceModelSection(
             }
             snackbarHostState.showSnackbar(message)
         }
+    }
+
+    var recovery by remember(model) { mutableStateOf<RecoveryStatus?>(null) }
+    var probing by remember(model) { mutableStateOf(false) }
+    fun recover(target: AsrModelId, tree: Uri? = null, confirmed: Boolean = false) {
+        if (importingModel != null) return
+        importingModel = target
+        probing = tree == null && !confirmed
+        recovery = null
+        scope.launch {
+            try {
+                recovery = if (tree != null) viewModel.speechRecovery.folder(target, tree)
+                else viewModel.speechRecovery.legacy(target, confirmed)
+                if (recovery == RecoveryStatus.IMPORTED) failures = failures - target
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                recovery = RecoveryStatus.FAILED
+            } finally {
+                try { refresh(target) } finally {
+                    importingModel = null
+                    probing = false
+                }
+            }
+        }
+    }
+    val treeLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { tree ->
+        val target = importTarget
+        importTarget = null
+        if (tree != null && target != null) recover(target, tree)
+    }
+    recovery?.let { outcome ->
+        val message = when (outcome) {
+            RecoveryStatus.NOT_FOUND -> R.string.recovery_not_found
+            RecoveryStatus.UNAVAILABLE -> R.string.recovery_unavailable
+            RecoveryStatus.DENIED -> R.string.recovery_denied
+            RecoveryStatus.INCOMPLETE -> R.string.recovery_incomplete
+            RecoveryStatus.SPACE -> R.string.recovery_space
+            RecoveryStatus.READY -> R.string.recovery_ready
+            RecoveryStatus.IMPORTED -> R.string.settings_asr_import_done
+            RecoveryStatus.FAILED -> R.string.recovery_failed
+        }
+        CatalystAlertDialog(
+            onDismissRequest = { recovery = null },
+            title = { Text(model.displayName) },
+            text = { Text(stringResource(message, AsrModelUiPolicy.sizeMegabytes(model))) },
+            confirmButton = {
+                TextButton(onClick = {
+                    recovery = null
+                    if (outcome == RecoveryStatus.READY) recover(model, confirmed = true)
+                }) { Text(stringResource(if (outcome == RecoveryStatus.READY) R.string.recovery_copy else android.R.string.ok)) }
+            },
+            dismissButton = {
+                if (outcome == RecoveryStatus.READY) {
+                    TextButton(onClick = { recovery = null }) { Text(stringResource(android.R.string.cancel)) }
+                }
+            },
+        )
     }
 
     if (askPaxaToken) {
@@ -413,6 +481,7 @@ private fun OnDeviceModelSection(
                 Box(modifier = Modifier.size(8.dp))
             }
             Text(when (modelState) {
+                AsrModelUiState.Importing -> stringResource(if (probing) R.string.recovery_checking else R.string.recovery_copying)
                 is AsrModelUiState.Downloading ->
                     "${model.displayName} ${modelDownloadAmountText(downloaded ?: 0L, total ?: -1L)}"
                 AsrModelUiState.Queued -> "${model.displayName} ${asrModelStatusText(modelState, model)}"
@@ -463,7 +532,19 @@ private fun OnDeviceModelSection(
                 modifier = Modifier.weight(1f),
             ) { Text(stringResource(R.string.settings_paddle_btn_local_import)) }
         }
+        if (AsrModelUiPolicy.canImport(modelState) && importingModel == null) {
+            OutlinedButton(
+                onClick = { importTarget = model; treeLauncher.launch(null) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.recovery_folder)) }
+            Text(stringResource(R.string.recovery_hint), style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(
+                onClick = { recover(model) },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.recovery_legacy)) }
+        }
         OutlinedButton(
+            enabled = !AsrModelUiPolicy.isBusy(modelState),
             onClick = { confirmDelete = true },
             modifier = Modifier.fillMaxWidth(),
         ) { Text(stringResource(R.string.settings_paddle_btn_delete)) }

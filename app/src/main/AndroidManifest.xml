@@ -31,6 +31,7 @@
 
     <!-- ML Kit 模型自动下载 -->
     <queries>
+        <package android:name="com.gameocr.app.thai.debug" />
         <package android:name="com.google.android.gms" />
         <package android:name="moe.shizuku.privileged.api" />
         <package android:name="moe.shizuku.api" />

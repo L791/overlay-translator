@@ -1,0 +1,15 @@
+<resources>
+    <string name="recovery_folder">Scan folder and import this model</string>
+    <string name="recovery_hint">Choose a folder with your model first. If it only exists in .4, optionally check access with an already running Shizuku service. The check reads sizes and first bytes only.</string>
+    <string name="recovery_legacy">Check access to Screen Translator .4</string>
+    <string name="recovery_checking">Checking the old app and file access…</string>
+    <string name="recovery_copying">Importing and verifying. Keep this page open…</string>
+    <string name="recovery_copy">Copy model</string>
+    <string name="recovery_not_found">No matching .4 package, version, debug flag and certificate. Keep the old app.</string>
+    <string name="recovery_unavailable">Verified .4. Its internal storage is private. No active Shizuku service to check access. Keep .4 and use folder import if you have the original files.</string>
+    <string name="recovery_denied">Access denied or selected model missing in .4. No change to the old app.</string>
+    <string name="recovery_incomplete">Complete model files not found. Check the selected model and folder.</string>
+    <string name="recovery_space">Insufficient storage. Keep the old app and models.</string>
+    <string name="recovery_ready">Read the first byte of each .4 file. Copy about %1$d MB and verify SHA-256? Both apps will retain their own copy. Keep this page open.</string>
+    <string name="recovery_failed">Read or verification failed. Check files, space and access. Original files were kept.</string>
+</resources>

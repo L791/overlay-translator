@@ -19,11 +19,11 @@ class MainScreenShareTest {
         )
 
         listOf(
-            Case("source repository", GITHUB_URL, "/ciddwd/overlay-translator"),
+            Case("source repository", GITHUB_URL, "/L791/overlay-translator"),
             Case(
                 "latest release",
                 UpdateChecker.RELEASE_PAGE_URL,
-                "/ciddwd/overlay-translator/releases/latest",
+                "/L791/overlay-translator/releases",
             ),
         ).forEach { case ->
             val uri = URI(case.url)

@@ -1,0 +1,15 @@
+<resources>
+    <string name="recovery_folder">扫描文件夹并导入当前模型</string>
+    <string name="recovery_hint">先选手机里已有的模型文件夹。若仅存在屏译 .4 内，可选检测已运行的 Shizuku 是否有读取权限。检测只读取文件大小和首字节，不会复制或删除模型。</string>
+    <string name="recovery_legacy">检测屏译 .4 的读取权限</string>
+    <string name="recovery_checking">正在检查旧版身份与文件读取权限…</string>
+    <string name="recovery_copying">正在导入并校验，请保持此页面打开…</string>
+    <string name="recovery_copy">确认复制</string>
+    <string name="recovery_not_found">未找到包名、版本码、调试标记和签名均匹配的屏译 .4。已停止，请保留旧应用。</string>
+    <string name="recovery_unavailable">已核实屏译 .4 身份。普通应用无法直接读取它的内部目录。当前没有运行中的 Shizuku 服务，无法确认权限。请保留旧应用，若有原文件可从文件夹导入。</string>
+    <string name="recovery_denied">没有取得读取权限，或旧版中缺少当前模型。已停止，未修改旧版。</string>
+    <string name="recovery_incomplete">没有找到符合清单的完整文件组。请核对所选模型和文件夹。</string>
+    <string name="recovery_space">可用空间不足。请保留旧版及模型，稍后再试。</string>
+    <string name="recovery_ready">已从屏译 .4 成功读取每个文件的首字节。将复制约 %1$d MB 到正式版并校验 SHA-256。旧版文件会保留，两个应用将分别占用空间。请保持当前页面打开。</string>
+    <string name="recovery_failed">读取或校验失败。请检查文件、剩余空间与访问权限。原文件已保留。</string>
+</resources>

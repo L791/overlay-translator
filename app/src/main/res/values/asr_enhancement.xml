@@ -3,7 +3,7 @@
     <string name="asr_memory_protection">VISAI memory protection</string>
     <string name="asr_memory_balanced">Balanced</string>
     <string name="asr_memory_conservative">Conservative (512 MiB extra reserve)</string>
-    <string name="asr_memory_details">System RAM %1$.2f GiB · Available %2$.2f GiB\nEstimated model peak %3$.2f GiB · Required available %4$.2f GiB\nAndroid low-memory threshold %5$.2f GiB · Manual minimum %6$.2f GiB</string>
+    <string name="asr_memory_details">System RAM %1$.2f GiB   Available %2$.2f GiB\nEstimated model peak %3$.2f GiB   Required available %4$.2f GiB\nAndroid low-memory threshold %5$.2f GiB   Manual minimum %6$.2f GiB</string>
     <string name="asr_memory_ready">Current available RAM meets the selected protection level.</string>
     <string name="asr_memory_unknown">Load blocked. Android did not provide a valid RAM reading.</string>
     <string name="asr_memory_system_low">Load blocked. Android is already under memory pressure.</string>

@@ -149,6 +149,22 @@ class ShizukuManager @Inject constructor() {
 
     /** 反射调用 `Shizuku.newProcess`——同 [com.gameocr.app.capture.ShizukuScreenshotter.invokeNewProcess]。
      *  暂时各保留一份，免引入 helper 类。 */
+    internal fun legacyModelProcess(
+        model: com.gameocr.app.asr.AsrModelId,
+        spec: com.gameocr.app.asr.AsrModelFile,
+        read: Boolean,
+        probe: Boolean = false,
+    ): Process? {
+        if (!hasPermission() || Shizuku.getUid() != 2000) return null
+        val path = com.gameocr.app.asr.LegacyThaiModel.path(model, spec)
+        val command = arrayOf("/system/bin/run-as", com.gameocr.app.asr.LegacyThaiModel.PACKAGE) + when {
+            probe -> arrayOf("/system/bin/head", "-c", "1", path)
+            read -> arrayOf("/system/bin/cat", path)
+            else -> arrayOf("/system/bin/stat", "-c", "%s", path)
+        }
+        return invokeNewProcessReflective(command) as? Process
+    }
+
     private fun invokeNewProcessReflective(cmd: Array<String>): Any? {
         val cls = Shizuku::class.java
         val method = runCatching {

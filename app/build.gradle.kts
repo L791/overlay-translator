@@ -158,8 +158,8 @@ android {
         applicationId = "com.gameocr.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 28
-        versionName = "0.4.8-thai.7"
+        versionCode = 29
+        versionName = "0.4.8-thai.8"
 
         // Controlled local-LLM A/B switch. PP remains device-policy selected (6 on the
         // target 8-core phone); TG can be rebuilt as 4 or 6 without source changes.
@@ -218,10 +218,20 @@ android {
             buildConfigField("boolean", "MANGA_OCR_SPECULATIVE", mangaOcrSpeculative.toString())
         }
         debug {
-            applicationIdSuffix = if (thaiUpdate) ".thai.stable" else ".thai.debug"
-            isDebuggable = !thaiUpdate
-            if (thaiUpdate) signingConfig = signingConfigs.getByName("thaiUpdate")
+            applicationIdSuffix = ".thai.debug"
             buildConfigField("boolean", "MANGA_OCR_SPECULATIVE", mangaOcrSpeculative.toString())
+        }
+        // Never fall back to the SDK debug certificate or the upstream release channel.
+        if (thaiUpdate) {
+            create("stable") {
+                applicationIdSuffix = ".thai.stable"
+                signingConfig = signingConfigs.getByName("thaiUpdate")
+                isDebuggable = false
+                isJniDebuggable = false
+                isMinifyEnabled = false
+                matchingFallbacks += "debug"
+                buildConfigField("boolean", "MANGA_OCR_SPECULATIVE", mangaOcrSpeculative.toString())
+            }
         }
     }
 

@@ -108,6 +108,7 @@ class SettingsViewModel @Inject internal constructor(
     private val modelReadinessChecker: ModelReadinessChecker,
     private val asrModelInstaller: com.gameocr.app.asr.AsrModelInstaller,
     internal val customWhisperModels: com.gameocr.app.asr.CustomWhisperModels,
+    internal val speechRecovery: com.gameocr.app.asr.SpeechModelRecovery,
     internal val asrTrial: com.gameocr.app.asr.AsrTrial,
     internal val speechHistory: com.gameocr.app.asr.SpeechHistoryStore,
     internal val speechRefinementPreferences: com.gameocr.app.asr.SpeechRefinementPreferences,
@@ -840,6 +841,9 @@ class SettingsViewModel @Inject internal constructor(
             }
         }
     }
+
+    internal suspend fun recoverAsrModel(model: com.gameocr.app.asr.AsrModelId) =
+        asrModelInstaller.recoverLocal(model)
 
     internal fun asrModelReady(model: com.gameocr.app.asr.AsrModelId): Boolean =
         modelReadinessChecker.asr(model).ready

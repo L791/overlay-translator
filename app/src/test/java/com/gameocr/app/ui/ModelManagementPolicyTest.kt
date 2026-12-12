@@ -322,7 +322,7 @@ class ModelManagementPolicyTest {
                 listOf("var localModelId by remember { mutableStateOf<String?>(null) }")),
             Case("preset and imported settings load the ID", settings.substringAfter("fun applyPresetSettingsToUi(s: Settings)").take(3_000),
                 listOf("localModelId = s.localModelId")),
-            Case("normal initial page load reads the ID", settings.substringAfter("val s = viewModel.loadForScreen(context)").take(6_000),
+            Case("normal initial page load reads the ID", settings.substringAfter("val s = try { viewModel.loadForScreen(context) }").take(6_000),
                 listOf("localModelId = s.localModelId")),
             Case("snapshot uses draft ID, gated to generic local models", settings.substringAfter("fun buildSnapshot(): Settings").take(2_000),
                 listOf("localModelId = localModelId.takeIf { translatorEngine == TranslatorEngine.LOCAL_QWEN3 }")),

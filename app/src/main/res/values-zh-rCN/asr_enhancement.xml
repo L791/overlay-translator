@@ -3,7 +3,7 @@
     <string name="asr_memory_protection">VISAI 内存保护</string>
     <string name="asr_memory_balanced">均衡</string>
     <string name="asr_memory_conservative">保守（多预留 512 MiB）</string>
-    <string name="asr_memory_details">系统总内存 %1$.2f GiB · 当前可用 %2$.2f GiB\n模型预计峰值 %3$.2f GiB · 正常加载要求可用 %4$.2f GiB\n系统低内存阈值 %5$.2f GiB · 手动尝试至少需要 %6$.2f GiB</string>
+    <string name="asr_memory_details">系统总内存 %1$.2f GiB   当前可用 %2$.2f GiB\n模型预计峰值 %3$.2f GiB   正常加载要求可用 %4$.2f GiB\n系统低内存阈值 %5$.2f GiB   手动尝试至少需要 %6$.2f GiB</string>
     <string name="asr_memory_ready">当前可用内存满足所选档位的加载条件。</string>
     <string name="asr_memory_unknown">暂缓加载。未能从系统读取有效的内存信息。</string>
     <string name="asr_memory_system_low">暂缓加载。Android 已进入低内存状态。</string>
