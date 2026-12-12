@@ -303,6 +303,7 @@ internal class SpeechSessionController(
             var ownAudio = false
             var lastReadAt = SystemClock.elapsedRealtime()
             while (!loopStopping) {
+                val readStarted = SystemClock.elapsedRealtime()
                 val samples = active.read()
                 if (samples == null) {
                     if (!loopStopping) scope.launch { failFromLoop(loopGeneration) }
@@ -333,6 +334,7 @@ internal class SpeechSessionController(
                 }
                 val dropped = chunks.offer(samples, now)
                 sessionMetrics?.onCaptured(samples.size, dropped, gap)
+                sessionMetrics?.onRead(now - readStarted)
                 if (dropped > 0) Timber.w("[asr] recognition behind playback; dropped %d ms", dropped * 1000L / PlaybackAudioCapture.TARGET_RATE)
             }
         } }
@@ -346,7 +348,7 @@ internal class SpeechSessionController(
                 try {
                     val active = engine ?: break
                     if (chunk.discontinuity) active.reset()
-                    active.accept(chunk.samples, backlog)
+                    active.acceptCaptured(chunk.samples, backlog, chunk.capturedAtMs)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
@@ -425,7 +427,16 @@ internal class SpeechSessionController(
     private fun logMetrics(reason: String) {
         val snapshot = metrics?.snapshot() ?: return
         if (snapshot.capturedSeconds <= 0f && snapshot.translations == 0L) return
-        Timber.i("[asr-metrics] %s %s", reason, SpeechMetrics.format(snapshot))
+        val runtime = Runtime.getRuntime()
+        val heapMb = (runtime.totalMemory() - runtime.freeMemory()) / (1024 * 1024)
+        val rssMb = runCatching {
+            java.io.File("/proc/self/status").useLines { lines ->
+                lines.firstOrNull { it.startsWith("VmRSS:") }?.split(Regex("\\s+"))?.getOrNull(1)?.toLongOrNull()?.div(1024)
+            }
+        }.getOrNull()
+        val text = "[asr-metrics] $reason ${SpeechMetrics.format(snapshot)} ${metrics?.diagnostics()} heapMiB=$heapMb rssMiB=$rssMb"
+        Timber.i("%s", text)
+        logRepository.info(LogRepository.Category.SPEECH, text)
     }
 
     private fun nextGeneration() {

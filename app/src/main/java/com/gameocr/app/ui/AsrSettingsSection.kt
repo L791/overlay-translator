@@ -274,6 +274,7 @@ internal fun AsrSettingsSection(
                 provider == AsrCloudProvider.OPENAI_COMPATIBLE && connections.openAiTransport == OpenAiAsrTransport.HTTP_TRANSCRIPTION)) {
             OutlinedButton(onClick = { showTrial = true }) { Text(stringResource(R.string.asr_trial_title)) }
         }
+        SpeechWorkspaceEntry(viewModel, settings?.translationGlossaryEnabled == true)
         HorizontalDivider()
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
             .clickable(role = Role.Button) { onAdvancedExpandedChange(!advancedExpanded) }

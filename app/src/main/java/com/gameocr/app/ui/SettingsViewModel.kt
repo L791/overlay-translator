@@ -94,7 +94,7 @@ import kotlinx.coroutines.withContext
 internal data class TranslationTrialResult(val text: String, val firstMs: Long?, val totalMs: Long)
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(
+class SettingsViewModel @Inject internal constructor(
     @ApplicationContext private val appContext: Context,
     private val repo: SettingsRepository,
     private val paddleInstaller: PaddleModelInstaller,
@@ -109,6 +109,10 @@ class SettingsViewModel @Inject constructor(
     private val asrModelInstaller: com.gameocr.app.asr.AsrModelInstaller,
     internal val customWhisperModels: com.gameocr.app.asr.CustomWhisperModels,
     internal val asrTrial: com.gameocr.app.asr.AsrTrial,
+    internal val speechHistory: com.gameocr.app.asr.SpeechHistoryStore,
+    internal val speechRefinementPreferences: com.gameocr.app.asr.SpeechRefinementPreferences,
+    internal val speechHistoryRefinement: com.gameocr.app.asr.SpeechHistoryRefinement,
+    internal val speechLogs: com.gameocr.app.data.LogRepository,
     private val overlayFontManager: OverlayFontManager,
     private val glossaryRepository: TranslationGlossaryRepository,
     private val modelDownloadManager: ModelDownloadManager,

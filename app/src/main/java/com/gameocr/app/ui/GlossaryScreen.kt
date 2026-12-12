@@ -1,6 +1,12 @@
 package com.gameocr.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.gameocr.app.glossary.GlossaryImportJson
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.CancellationException
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -167,6 +173,7 @@ fun GlossaryScreen(
             globalScopeLabel = globalScopeLabel,
         )
     }
+    val exportTerms = rememberGlossaryExport(visibleTerms)
     val visiblePreservationTerms = remember(
         preservationTerms,
         preservationFilter,
@@ -245,6 +252,11 @@ fun GlossaryScreen(
                     }
                 },
                 actions = {
+                    if (selectedTab == TranslationLibraryTab.TERMS && visibleTerms.isNotEmpty()) {
+                        IconButton(onClick = exportTerms) {
+                            Icon(Icons.Default.Description, stringResource(R.string.speech_glossary_export))
+                        }
+                    }
                     IconButton(
                         onClick = {
                             when (selectedTab) {
@@ -1701,4 +1713,26 @@ private fun glossaryCategoryLabel(category: GlossaryTermCategory): String = when
     GlossaryTermCategory.TERM -> stringResource(R.string.glossary_category_term)
     GlossaryTermCategory.PRESERVE_SOURCE ->
         stringResource(R.string.source_preservation_category)
+}
+
+@Composable
+private fun rememberGlossaryExport(terms: List<GlossaryTermEntity>): () -> Unit {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    require(terms.size <= com.gameocr.app.glossary.GLOSSARY_IMPORT_MAX_ENTRIES)
+                    val stream = checkNotNull(context.contentResolver.openOutputStream(uri))
+                    stream.bufferedWriter().use { it.write(GlossaryImportJson.export(terms)) }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                android.widget.Toast.makeText(context, R.string.speech_workspace_failed, android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+    return { picker.launch("translation-glossary.json") }
 }

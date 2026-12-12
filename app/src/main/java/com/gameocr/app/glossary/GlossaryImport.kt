@@ -5,6 +5,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.intOrNull
 
 internal const val GLOSSARY_IMPORT_MAX_ENTRIES: Int = 5_000
@@ -49,11 +51,32 @@ internal object GlossaryImportJson {
                 "Glossary JSON contains more than $GLOSSARY_IMPORT_MAX_ENTRIES entries."
             )
         }
-        return GlossaryImportDocument(
-            entries = rows.mapIndexed { zeroBasedIndex, element ->
-                parseEntry(zeroBasedIndex + 1, element)
-            },
-        )
+        val entries = ArrayList<GlossaryImportEntry>(rows.size)
+        rows.forEach { element ->
+            val entry = parseEntry(entries.size + 1, element)
+            entries.add(entry)
+            val aliases = (element as? JsonObject)?.get("aliases") as? JsonArray
+            for (value in aliases.orEmpty()) {
+                val alias = (value as? JsonPrimitive)?.takeIf(JsonPrimitive::isString)?.content ?: continue
+                entries.add(GlossaryImportEntry(entries.size + 1, alias, entry.target))
+            }
+            if (entries.size > GLOSSARY_IMPORT_MAX_ENTRIES) {
+                throw GlossaryImportFormatException("Glossary entries and aliases exceed $GLOSSARY_IMPORT_MAX_ENTRIES.")
+            }
+        }
+        return GlossaryImportDocument(entries)
+    }
+
+    /** Portable source/target pairs; the receiving import still controls language and scope. */
+    fun export(pairs: List<GlossaryTermEntity>): String {
+        val terms = JsonArray(pairs.map {
+            buildJsonObject { put("source", it.sourceTerm); put("target", it.targetTerm) }
+        })
+        return buildJsonObject {
+            put("format", FORMAT)
+            put("version", VERSION)
+            put("terms", terms)
+        }.toString()
     }
 
     private fun parseWrappedRows(root: JsonObject): JsonArray {

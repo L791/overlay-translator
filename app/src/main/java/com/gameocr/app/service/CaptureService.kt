@@ -314,6 +314,9 @@ class CaptureService : Service() {
     @Inject lateinit var mangaOcrEngine: MangaOcrEngine
     @Inject lateinit var ttsEngine: TtsEngine
     @Inject lateinit var asrModelInstaller: AsrModelInstaller
+    @Inject internal lateinit var speechHistoryStore: com.gameocr.app.asr.SpeechHistoryStore
+    @Inject internal lateinit var speechRefinementPreferences: com.gameocr.app.asr.SpeechRefinementPreferences
+    @Inject internal lateinit var speechRefinementClient: com.gameocr.app.asr.SpeechRefinementClient
     @Inject lateinit var customWhisperModels: com.gameocr.app.asr.CustomWhisperModels
     @Inject internal lateinit var asrHintResolver: com.gameocr.app.asr.AsrHintResolver
     @Inject lateinit var speechPermissionPreparer: com.gameocr.app.asr.SpeechPermissionPreparer
@@ -1875,9 +1878,16 @@ class CaptureService : Service() {
             settings = { settingsRepository.get() },
             currentGeneration = { controller.generation },
             metrics = { controller.metrics },
-            render = { records -> mainScope.launch { overlay?.showSpeechRecords(records) } },
+            render = { records -> mainScope.launch {
+                val display = speechRefinementPreferences.settings()
+                overlay?.showSpeechRecords(records, display.displayMode, display.holdSeconds)
+            } },
+            archive = speechHistoryStore,
+            refinementPreferences = speechRefinementPreferences,
+            refinementClient = speechRefinementClient,
         ).also { coordinator ->
             scope.launch { coordinator.setMaxRecords(settingsRepository.get().asrMaxDisplayedRecords) }
+            scope.launch { speechRefinementPreferences.changes.collect { coordinator.refreshAppearance() } }
         }
         return controller
     }

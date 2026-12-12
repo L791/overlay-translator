@@ -819,8 +819,38 @@ class OverlayManager(
      * new records when the reader is at the bottom, and otherwise keeps the record being read at
      * the same height, including when a record above it receives its translation.
      */
-    internal fun showSpeechRecords(records: List<com.gameocr.app.asr.SpeechDisplayRecord>) {
-        val pairs = records.map { it.source to it.translation }
+    private var speechTextMode: com.gameocr.app.asr.SpeechTextMode? = null
+    private var speechHoldSeconds = 0
+    private var speechHide: Runnable? = null
+
+    private fun scheduleSpeechHide(seconds: Int, view: View) {
+        speechHide?.let { view.removeCallbacks(it) }
+        speechHide = null
+        if (seconds > 0) {
+            val hide = Runnable {
+                if (floatingSpeechRecordIds != null && floatingContentView === view) clearFloatingWindow()
+            }
+            speechHide = hide
+            view.postDelayed(hide, seconds * 1000L)
+        }
+    }
+
+    private fun effectiveFloatingContentMode(): FloatingWindowContentMode =
+        if (floatingSpeechRecordIds == null) floatingWindowContentMode else when (speechTextMode) {
+            com.gameocr.app.asr.SpeechTextMode.SOURCE, com.gameocr.app.asr.SpeechTextMode.TRANSLATION -> FloatingWindowContentMode.DST_ONLY
+            com.gameocr.app.asr.SpeechTextMode.BILINGUAL -> FloatingWindowContentMode.SRC_AND_DST
+            null -> floatingWindowContentMode
+        }
+
+    internal fun showSpeechRecords(records: List<com.gameocr.app.asr.SpeechDisplayRecord>,
+        displayMode: com.gameocr.app.asr.SpeechTextMode? = null, holdSeconds: Int = 0) {
+        val pairs = records.map {
+            it.source to when (displayMode) {
+                com.gameocr.app.asr.SpeechTextMode.SOURCE -> it.source
+                com.gameocr.app.asr.SpeechTextMode.TRANSLATION -> it.translation.ifBlank { "…" }
+                else -> it.translation
+            }
+        }
         val ids = records.map { it.id }
         val target = floatingContentView
         val scroll = floatingWindow.contentScrollView()
@@ -831,7 +861,11 @@ class OverlayManager(
                 clearFloatingWindow()
                 return
             }
+            if (displayMode == speechTextMode && ids == previousIds && pairs == previousPairs && holdSeconds == speechHoldSeconds) return
             val anchor = captureSpeechAnchor(scroll, target, previousIds, previousPairs)
+            speechTextMode = displayMode
+            speechHoldSeconds = holdSeconds
+            scheduleSpeechHide(holdSeconds, target)
             lastFloatingPairs = pairs.toMutableList()
             floatingSpeechRecordIds = ids
             target.adaptiveTextLayoutPhase = AdaptiveTextLayoutPhase.FINAL
@@ -847,6 +881,8 @@ class OverlayManager(
         lastFloatingPairs = pairs.toMutableList()
         lastFloatingStreaming = false
         floatingSpeechRecordIds = ids
+        speechTextMode = displayMode
+        speechHoldSeconds = holdSeconds
         floatingWindow.applySettings()
         val content = buildFloatingContent(pairs, streaming = false)
         if (floatingWindow.isShown()) {
@@ -855,6 +891,7 @@ class OverlayManager(
             floatingWindow.show(content, onDismiss = ::handleFloatingWindowUserDismiss)
         }
         if (floatingWindow.isShown()) raisePerformanceOverlayAboveTranslation()
+        scheduleSpeechHide(holdSeconds, content)
         followSpeechRecords(content)
     }
 
@@ -873,7 +910,7 @@ class OverlayManager(
         val layout = text.layout ?: return null
         if (ids.isEmpty()) return null
         val yInText = (scroll.scrollY - text.top - text.totalPaddingTop).coerceAtLeast(0)
-        val starts = floatingWindowPairStartOffsets(pairs, floatingWindowContentMode)
+        val starts = floatingWindowPairStartOffsets(pairs, effectiveFloatingContentMode())
         val charOffset = layout.getLineStart(layout.getLineForVertical(yInText))
         val index = SpeechScrollPolicy.recordIndexAt(starts, charOffset).coerceIn(ids.indices)
         val recordTop = layout.getLineTop(layout.getLineForOffset(starts[index].coerceAtLeast(0)))
@@ -891,7 +928,7 @@ class OverlayManager(
         androidx.core.view.OneShotPreDrawListener.add(text) {
             val layout = text.layout ?: return@add
             val (index, offset) = SpeechScrollPolicy.resolveAnchor(ids, anchor.recordId, anchor.offsetPx) ?: return@add
-            val start = floatingWindowPairStartOffsets(pairs, floatingWindowContentMode)[index].coerceAtLeast(0)
+            val start = floatingWindowPairStartOffsets(pairs, effectiveFloatingContentMode())[index].coerceAtLeast(0)
             val top = layout.getLineTop(layout.getLineForOffset(start))
             scroll.scrollTo(0, text.top + text.totalPaddingTop + top + offset)
         }
@@ -954,7 +991,7 @@ class OverlayManager(
             isContentSelectable = {
                 hasSelectableFloatingWindowContent(
                     lastFloatingPairs ?: pairs,
-                    floatingWindowContentMode,
+                    effectiveFloatingContentMode(),
                 )
             },
             speechLabel = context.getString(R.string.word_card_speak_selection),
@@ -962,11 +999,12 @@ class OverlayManager(
                 translationBlockSelectionSpeechAction?.onStart
             },
             correctionLabel = context.getString(R.string.translation_correction_action),
-            selectionCorrectionAction = {
+            selectionCorrectionAction = correction@{
+                if (floatingSpeechRecordIds != null && speechTextMode == com.gameocr.app.asr.SpeechTextMode.SOURCE) return@correction null
                 val currentPairs = lastFloatingPairs ?: pairs.toMutableList()
                 val index = floatingWindowTranslationIndexForSelection(
                     pairs = currentPairs,
-                    mode = floatingWindowContentMode,
+                    mode = effectiveFloatingContentMode(),
                     selectionStart = contentView.selectionStart,
                     selectionEnd = contentView.selectionEnd,
                 )
@@ -1180,7 +1218,7 @@ class OverlayManager(
     private fun buildFloatingWindowText(pairs: List<Pair<String, String>>): CharSequence {
         return styledFloatingWindowText(
             pairs = pairs,
-            mode = floatingWindowContentMode,
+            mode = effectiveFloatingContentMode(),
             textSizeSp = floatingAppearance.textSizeSp.toFloat(),
             foregroundColor = themeFgColor(floatingAppearance.theme),
             mutedColor = themeFgMutedColor(floatingAppearance.theme),
@@ -2461,6 +2499,8 @@ class OverlayManager(
     }
 
     private fun clearFloatingWindow() {
+        speechHide?.let { floatingContentView?.removeCallbacks(it) }
+        speechHide = null
         floatingSpeechRecordIds = null
         cancelFloatingWordLookup(dismissPreview = true)
         floatingWindow.hide()

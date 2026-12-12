@@ -46,6 +46,48 @@ internal class SpeechMetrics(private val sampleRate: Int = PlaybackAudioCapture.
     private var droppedSamples = 0L
     private var captureGapMs = 0L
     private val queueWait = StageStats()
+    private val read = StageStats()
+    private val vad = StageStats()
+    private val firstSubtitle = StageStats()
+    private val firstSamples = LongArray(1024)
+    private val refinement = StageStats()
+    private var refineFailures = 0L
+    private var timeouts = 0L
+    private var tokens = 0L
+    private var refinedRows = 0L
+    private var suggestedRows = 0L
+    private var pendingTranslations = 0
+
+    fun onRead(costMs: Long) = synchronized(lock) { read.add(costMs) }
+    fun onVad(costMs: Long) = synchronized(lock) { vad.add(costMs) }
+
+    fun onFirstSubtitle(latencyMs: Long) = synchronized(lock) {
+        firstSamples[(firstSubtitle.count % firstSamples.size).toInt()] = latencyMs.coerceAtLeast(0L)
+        firstSubtitle.add(latencyMs)
+    }
+
+    fun onTimeout() = synchronized(lock) { timeouts++ }
+
+    fun onRefinement(costMs: Long, failure: Boolean, timeout: Boolean, tokens: Long?) = synchronized(lock) {
+        refinement.add(costMs)
+        if (failure) refineFailures++
+        if (timeout) timeouts++
+        this.tokens += tokens ?: 0L
+    }
+
+    fun onRefined(records: Int, suggestions: Int) = synchronized(lock) {
+        refinedRows += records
+        suggestedRows += suggestions
+    }
+
+    fun diagnostics(): String = synchronized(lock) {
+        val samples = firstSamples.copyOf(minOf(firstSubtitle.count, firstSamples.size.toLong()).toInt()).sorted()
+        val p95 = samples.getOrNull(((samples.size * 95 + 99) / 100) - 1)
+        "read[$read] vad[$vad] firstSubtitle[$firstSubtitle p95Recent=${p95 ?: "n/a"}ms] " +
+            "fastPending=$pendingTranslations refine[$refinement failed=$refineFailures tokensReported=$tokens] " +
+            "timeouts=$timeouts refined=$refinedRows suggested=$suggestedRows"
+    }
+
     private var maxBacklogSamples = 0
     private val finalDecode = StageStats()
     private var finalAudioSamples = 0L
@@ -87,10 +129,12 @@ internal class SpeechMetrics(private val sampleRate: Int = PlaybackAudioCapture.
         translationWait.add(waitMs)
         translation.add(costMs)
         if (failed) translationFailures++
+        pendingTranslations = pending
         if (pending > maxPendingTranslations) maxPendingTranslations = pending
     }
 
     fun onTranslationQueued(pending: Int) = synchronized(lock) {
+        pendingTranslations = pending
         if (pending > maxPendingTranslations) maxPendingTranslations = pending
     }
 

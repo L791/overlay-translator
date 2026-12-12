@@ -40,6 +40,8 @@ internal class SpeechTranscript {
 
     val all: List<SpeechRecord> get() = records
 
+    fun reserveId(): Long = nextId++
+
     /** Full S2TT snapshots update their own row, even when source and translation interleave. */
     fun onProviderResult(generation: Long, event: SpeechEvent) {
         if (event.text.isEmpty() && event.providerTranslation.isNullOrEmpty()) return

@@ -22,58 +22,79 @@ internal class NativeThaiSpeechEngine private constructor(
     private var fed = 0
     private var previous = ""
 
-    override fun accept(samples: FloatArray, backlogSamples: Int) {
+    private var startAt = 0L
+    private var endAt = 0L
+    private var decodeMs = 0L
+    private var vadMs = 0L
+
+    override fun accept(samples: FloatArray, backlogSamples: Int) =
+        acceptCaptured(samples, backlogSamples, SystemClock.elapsedRealtime())
+
+    override fun acceptCaptured(samples: FloatArray, backlogSamples: Int, capturedAt: Long) {
         if (samples.isEmpty()) return
         val audio = AsrVadPolicy.amplify(samples, durations.inputGain)
+        val vadStarted = SystemClock.elapsedRealtime()
         vad.acceptWaveform(audio)
-        if (vad.isSpeechDetected() || turn != null) {
-            if (turn == null) start()
-            feed(audio, backlogSamples)
-        } else {
-            lead.append(audio)
-        }
+        val inSpeech = vad.isSpeechDetected() || turn != null
         var end = false
         while (!vad.empty()) {
             vad.pop()
             end = true
         }
-        if (end) endTurn()
+        val cost = SystemClock.elapsedRealtime() - vadStarted
+        metrics?.onVad(cost)
+        if (inSpeech) {
+            vadMs += cost
+            if (turn == null) start(capturedAt - audio.size / 16)
+            feed(audio, backlogSamples, capturedAt)
+        } else {
+            lead.append(audio)
+        }
+        if (end) endTurn(paused = true)
     }
 
-    private fun start() {
+    private fun start(chunkStart: Long) {
         turn = recognizer.begin()
         val preRoll = lead.toArray()
         lead.clear()
-        if (preRoll.isNotEmpty()) feed(preRoll, backlogSamples = 0)
+        if (preRoll.isNotEmpty()) feed(preRoll, backlogSamples = 0, capturedAt = chunkStart)
     }
 
-    private fun feed(audio: FloatArray, backlogSamples: Int) {
+    private fun feed(audio: FloatArray, backlogSamples: Int, capturedAt: Long) {
         var offset = 0
         while (offset < audio.size) {
             if (turn == null) turn = recognizer.begin()
             val count = minOf(maxSamples - fed, audio.size - offset)
+            if (fed == 0) startAt = capturedAt - (audio.size - offset) / 16
             val now = SystemClock.elapsedRealtime()
             val result = checkNotNull(turn).accept(audio.copyOfRange(offset, offset + count))
-            metrics?.onDecode(count, SystemClock.elapsedRealtime() - now, final = false)
+            val cost = SystemClock.elapsedRealtime() - now
+            decodeMs += cost
+            metrics?.onDecode(count, cost, final = false)
             if (backlogSamples < 16_000 && result.isNotBlank() && result != previous) {
                 sink(SpeechEvent(id, result.trim(), isFinal = false))
                 previous = result
             }
             fed += count
             offset += count
+            endAt = capturedAt - (audio.size - offset) / 16
             if (fed == maxSamples) endTurn()
         }
     }
 
-    private fun endTurn() {
+    private fun endTurn(paused: Boolean = false) {
         val active = turn ?: return
         turn = null
         val started = SystemClock.elapsedRealtime()
         val result = active.use { SpeechTextPolicy.clean(it.finish()) }
-        metrics?.onDecode(fed, SystemClock.elapsedRealtime() - started, final = true)
-        if (result.isNotEmpty()) sink(SpeechEvent(id, result, isFinal = true))
+        val cost = SystemClock.elapsedRealtime() - started
+        metrics?.onDecode(fed, cost, final = true)
+        if (result.isNotEmpty()) sink(SpeechEvent(id, result, isFinal = true,
+            audioTiming = SpeechAudioTiming(startAt, endAt, decodeMs + cost, vadMs, paused)))
         id++
         fed = 0
+        decodeMs = 0
+        vadMs = 0
         previous = ""
         lead.clear()
     }
@@ -86,6 +107,8 @@ internal class NativeThaiSpeechEngine private constructor(
         vad.reset()
         lead.clear()
         fed = 0
+        decodeMs = 0
+        vadMs = 0
         previous = ""
         id++
     }

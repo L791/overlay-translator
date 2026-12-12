@@ -27,6 +27,15 @@ internal data class SpeechEvent(
     /** Non-null for S2TT snapshots, including source-only updates with an empty translation. */
     val providerTranslation: String? = null,
     val providerTranslationFailed: Boolean = false,
+    val audioTiming: SpeechAudioTiming? = null,
+)
+
+internal data class SpeechAudioTiming(
+    val startedAt: Long,
+    val endedAt: Long,
+    val recognitionMs: Long,
+    val vadMs: Long,
+    val endedAtPause: Boolean,
 )
 
 /**
@@ -39,6 +48,7 @@ internal interface SpeechEngine : AutoCloseable {
      * this chunk, so engines can skip optional work while recognition is behind playback.
      */
     fun accept(samples: FloatArray, backlogSamples: Int)
+    fun acceptCaptured(samples: FloatArray, backlogSamples: Int, capturedAt: Long) = accept(samples, backlogSamples)
 
     /**
      * Drops buffered audio and stream state (pause, dropped audio, this app's own TTS). No result

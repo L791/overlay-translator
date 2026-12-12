@@ -89,3 +89,21 @@ internal object SpeechTranslationContextPolicy {
         )
     }
 }
+
+/** A fixed ASR language affects recognition. The text translator still receives the actual script. */
+internal object SpeechInputLanguage {
+    fun resolve(text: String, recognition: com.gameocr.app.data.AsrLanguage, configured: String): String {
+        if (configured !in setOf("th", "en", "auto", "")) return configured
+        val thai = text.count { it in '\u0e01'..'\u0e5b' && it.isLetter() }
+        val latin = text.count { it in 'A'..'Z' || it in 'a'..'z' }
+        val other = text.count(Char::isLetter) - thai - latin
+        return when {
+            other > 0 -> configured
+            thai > 0 && latin > 0 -> "auto"
+            thai > 0 -> "th"
+            latin >= 3 && (recognition == com.gameocr.app.data.AsrLanguage.TH || configured == "th") -> "en"
+            thai == 0 && recognition == com.gameocr.app.data.AsrLanguage.TH -> "th"
+            else -> configured
+        }
+    }
+}
