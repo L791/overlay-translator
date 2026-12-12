@@ -1,5 +1,6 @@
 import java.io.File
 import java.net.URI
+import java.security.KeyStore
 import java.security.MessageDigest
 import java.util.zip.ZipFile
 
@@ -125,6 +126,30 @@ val mangaOcrSpeculative = providers
     .get()
     .toBooleanStrict()
 
+val thaiUpdate = providers.gradleProperty("thaiUpdate").orNull == "true"
+val thaiSigningFile = if (thaiUpdate) {
+    file(checkNotNull(System.getenv("THAI_SIGNING_FILE")) { "Set THAI_SIGNING_FILE to the private Thai APK keystore." })
+} else null
+val thaiSigningPassword = if (thaiUpdate) {
+    file(checkNotNull(System.getenv("THAI_SIGNING_PASSWORD_FILE")) {
+        "Set THAI_SIGNING_PASSWORD_FILE to the private keystore password file."
+    }).readText().trimEnd('\r', '\n')
+} else null
+val thaiSigningAlias = "thai-updates"
+
+if (thaiSigningFile != null && thaiSigningPassword != null) {
+    val store = KeyStore.getInstance("PKCS12")
+    thaiSigningFile.inputStream().use { store.load(it, thaiSigningPassword.toCharArray()) }
+    check(store.isKeyEntry(thaiSigningAlias)) { "The Thai update keystore does not contain the signing key." }
+    val leaf = checkNotNull(store.getCertificate(thaiSigningAlias))
+    val digest = MessageDigest.getInstance("SHA-256").digest(leaf.encoded).joinToString("") { "%02x".format(it) }
+    val pin = rootProject.file("tools/thai-update-cert.sha256")
+    check(pin.isFile) { "Initialize the Thai update certificate using tools/init-thai-update-signing.sh." }
+    check(digest == pin.readText().trim()) {
+        "The certificate does not match the Thai update channel. Use its original signing key."
+    }
+}
+
 android {
     namespace = "com.gameocr.app"
     compileSdk = 35
@@ -133,8 +158,8 @@ android {
         applicationId = "com.gameocr.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 26
-        versionName = "0.4.8-thai.5"
+        versionCode = 27
+        versionName = "0.4.8-thai.6"
 
         // Controlled local-LLM A/B switch. PP remains device-policy selected (6 on the
         // target 8-core phone); TG can be rebuilt as 4 or 6 without source changes.
@@ -160,6 +185,15 @@ android {
     val hasReleaseSigning = !releaseKeystorePath.isNullOrBlank() && file(releaseKeystorePath).exists()
 
     signingConfigs {
+        if (thaiSigningFile != null && thaiSigningPassword != null) {
+            create("thaiUpdate") {
+                storeFile = thaiSigningFile
+                storeType = "PKCS12"
+                storePassword = thaiSigningPassword
+                keyAlias = thaiSigningAlias
+                keyPassword = thaiSigningPassword
+            }
+        }
         if (hasReleaseSigning) {
             create("release") {
                 storeFile = file(releaseKeystorePath!!)
@@ -184,9 +218,9 @@ android {
             buildConfigField("boolean", "MANGA_OCR_SPECULATIVE", mangaOcrSpeculative.toString())
         }
         debug {
-            val standalone = providers.gradleProperty("standaloneThaiApk").orNull == "true"
-            applicationIdSuffix = if (standalone) ".thai.memory.debug" else ".thai.debug"
-            isDebuggable = true
+            applicationIdSuffix = if (thaiUpdate) ".thai.stable" else ".thai.debug"
+            isDebuggable = !thaiUpdate
+            if (thaiUpdate) signingConfig = signingConfigs.getByName("thaiUpdate")
             buildConfigField("boolean", "MANGA_OCR_SPECULATIVE", mangaOcrSpeculative.toString())
         }
     }
