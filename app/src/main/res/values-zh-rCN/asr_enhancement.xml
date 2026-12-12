@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="asr_memory_protection">VISAI 内存保护</string>
+    <string name="asr_memory_balanced">均衡</string>
+    <string name="asr_memory_conservative">保守（多预留 512 MiB）</string>
+    <string name="asr_memory_details">系统总内存 %1$.2f GiB · 当前可用 %2$.2f GiB\n模型预计峰值 %3$.2f GiB · 正常加载要求可用 %4$.2f GiB\n系统低内存阈值 %5$.2f GiB · 手动尝试至少需要 %6$.2f GiB</string>
+    <string name="asr_memory_ready">当前可用内存满足所选档位的加载条件。</string>
+    <string name="asr_memory_unknown">暂缓加载。未能从系统读取有效的内存信息。</string>
+    <string name="asr_memory_system_low">暂缓加载。Android 已进入低内存状态。</string>
+    <string name="asr_memory_below_floor">拒绝加载。当前可用内存低于最低安全线。</string>
+    <string name="asr_memory_below_estimate">暂缓加载。当前可用内存低于所选档位的加载要求。</string>
+    <string name="asr_memory_refresh">刷新内存</string>
+    <string name="asr_memory_try_once">手动尝试加载一次</string>
+    <string name="asr_memory_risk_warning">低于估算值时加载，应用可能卡顿或被系统关闭。确认后，请在两分钟内开始语音测试或实时识别，本次授权只对当前模型生效一次。系统低内存或低于最低安全线时仍会拒绝加载。</string>
+    <string name="asr_memory_confirm">允许尝试一次</string>
+    <string name="asr_memory_attempt_armed">已授权一次，有效期最长两分钟。请开始语音测试或实时识别。</string>
     <string name="asr_custom_title">自定义语音识别模型</string>
     <string name="asr_custom_backend">Whisper（sherpa-onnx / ONNX）</string>
     <string name="asr_custom_instructions">选择同一份 sherpa 多语种 Whisper 导出的编码器 ONNX、解码器 ONNX 和 tokens TXT。目录同时含 FP32 和 INT8 时，请单独选择文件。导入前会尝试在本机解码校验。</string>

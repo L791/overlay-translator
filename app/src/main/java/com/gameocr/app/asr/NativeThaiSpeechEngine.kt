@@ -17,6 +17,7 @@ internal class NativeThaiSpeechEngine private constructor(
     private val maxSamples = durations.maxSpeechMs * 16
     private val lead = SampleBuffer(maxSamples = 6_400)
     private var turn: NativeSpeechTurn? = null
+    private var closed = false
     private var id = 0L
     private var fed = 0
     private var previous = ""
@@ -90,8 +91,13 @@ internal class NativeThaiSpeechEngine private constructor(
     }
 
     override fun close() {
+        if (closed) return
+        closed = true
+        val active = turn
+        turn = null
+        lead.clear()
         try {
-            turn?.close()
+            active?.close()
         } finally {
             try { vad.release() } finally { recognizer.close() }
         }

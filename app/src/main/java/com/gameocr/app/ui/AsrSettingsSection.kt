@@ -152,6 +152,7 @@ internal fun AsrSettingsSection(
     fun save(transform: (Settings) -> Settings) {
         val current = settings ?: return
         val next = transform(current)
+        if (next.asrEngine != current.asrEngine) viewModel.customWhisperModels.memoryGuard.clearManualAttempt()
         onSaved(next)
         scope.launch {
             try {
@@ -284,6 +285,9 @@ internal fun AsrSettingsSection(
                 tint = MaterialTheme.colorScheme.primary)
         }
         if (advancedExpanded) {
+            if (model == AsrModelId.VISAI_PERFORMANCE || model == AsrModelId.VISAI_STREAM) {
+                AsrMemoryControls(model, viewModel.customWhisperModels.memoryGuard)
+            }
             settings?.let { current ->
                 RecognitionHintRows(current, ::save, onCredentialsEdited)
                 AsrSegmentationPolicy.profile(current)?.let { profile ->

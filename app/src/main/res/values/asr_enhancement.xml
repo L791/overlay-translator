@@ -1,5 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="asr_memory_protection">VISAI memory protection</string>
+    <string name="asr_memory_balanced">Balanced</string>
+    <string name="asr_memory_conservative">Conservative (512 MiB extra reserve)</string>
+    <string name="asr_memory_details">System RAM %1$.2f GiB · Available %2$.2f GiB\nEstimated model peak %3$.2f GiB · Required available %4$.2f GiB\nAndroid low-memory threshold %5$.2f GiB · Manual minimum %6$.2f GiB</string>
+    <string name="asr_memory_ready">Current available RAM meets the selected protection level.</string>
+    <string name="asr_memory_unknown">Load blocked. Android did not provide a valid RAM reading.</string>
+    <string name="asr_memory_system_low">Load blocked. Android is already under memory pressure.</string>
+    <string name="asr_memory_below_floor">Load blocked. Available RAM is below the minimum safety limit.</string>
+    <string name="asr_memory_below_estimate">Load blocked. Available RAM is below the selected protection level.</string>
+    <string name="asr_memory_refresh">Refresh RAM</string>
+    <string name="asr_memory_try_once">Try loading once</string>
+    <string name="asr_memory_risk_warning">Loading below the estimate can freeze or close the app. This allows one attempt to load this model within two minutes. Open the recognition test or start live recognition to use it. Android memory pressure and the minimum safety limit still block loads.</string>
+    <string name="asr_memory_confirm">Allow one attempt</string>
+    <string name="asr_memory_attempt_armed">One attempt allowed for up to two minutes. Start the test or live recognition.</string>
     <string name="asr_custom_title">Custom ASR models</string>
     <string name="asr_custom_backend">Whisper (sherpa-onnx / ONNX)</string>
     <string name="asr_custom_instructions">Select one encoder ONNX, one decoder ONNX, and one tokens TXT from the same multilingual sherpa Whisper export. If a folder contains FP32 and INT8 graphs, select the files individually. Import verifies the pair with a local decode.</string>

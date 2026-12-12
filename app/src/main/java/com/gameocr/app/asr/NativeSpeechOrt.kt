@@ -11,7 +11,7 @@ import java.nio.LongBuffer
 
 /** All caller-owned tensors are released at the end of a run. Borrowed tensors stay owned by
  * their previous result, so the streaming encoder and decoder can re-use native caches. */
-internal class NativeSpeechOrt : AutoCloseable {
+internal class NativeSpeechOrt(private val reduceWeightCopies: Boolean = false) : AutoCloseable {
     private val env = OrtEnvironment.getEnvironment()
     private val sessions = mutableListOf<OrtSession>()
 
@@ -21,20 +21,18 @@ internal class NativeSpeechOrt : AutoCloseable {
             options.setInterOpNumThreads(1)
             options.setMemoryPatternOptimization(false)
             options.setCPUArenaAllocator(false)
+            if (reduceWeightCopies) options.addConfigEntry("session.disable_prepacking", "1")
             if (int8) options.addConfigEntry("session.disable_quant_qdq", "1")
             env.createSession(File(dir, name).absolutePath, options).also(sessions::add)
         }
 
-    fun run(session: OrtSession, inputs: Inputs.() -> Unit): OrtSession.Result =
+    fun run(session: OrtSession, outputs: Set<String> = emptySet(), inputs: Inputs.() -> Unit): OrtSession.Result =
         Inputs(env).use { args ->
             args.inputs()
-            session.run(args.bound)
+            if (outputs.isEmpty()) session.run(args.bound) else session.run(args.bound, outputs)
         }
 
-    override fun close() {
-        sessions.asReversed().forEach { it.close() }
-        sessions.clear()
-    }
+    override fun close() = sessions.closeAll()
 
     class Inputs(private val env: OrtEnvironment) : AutoCloseable {
         internal val bound = linkedMapOf<String, OnnxTensor>()
@@ -60,9 +58,28 @@ internal class NativeSpeechOrt : AutoCloseable {
             check(bound.put(name, tensor) == null) { "Duplicate ONNX input: $name" }
         }
 
-        override fun close() {
-            owned.asReversed().forEach(OnnxTensor::close)
+        override fun close() = owned.closeAll()
+    }
+}
+
+private fun MutableList<out AutoCloseable>.closeAll() {
+    var failure: Throwable? = null
+    while (isNotEmpty()) {
+        try {
+            removeAt(lastIndex).close()
+        } catch (error: Throwable) {
+            val first = failure
+            if (first == null) failure = error else if (first !== error) first.addSuppressed(error)
         }
+    }
+    failure?.let { throw it }
+}
+
+internal fun AutoCloseable.closeAfterFailure(error: Throwable) {
+    try {
+        close()
+    } catch (cleanup: Throwable) {
+        if (cleanup !== error) error.addSuppressed(cleanup)
     }
 }
 

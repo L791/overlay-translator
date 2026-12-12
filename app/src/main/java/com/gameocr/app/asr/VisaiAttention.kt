@@ -36,7 +36,7 @@ internal class VisaiAttention private constructor(
     private data class Beam(val tokens: List<Long>, val score: Float, val cache: OrtSession.Result)
 
     private fun recognize(audio: FloatArray): String {
-        val encoded = ort.run(encoder) {
+        val encoded = ort.run(encoder, ENCODER_OUTPUTS) {
             floats("audio", audio, 1, audio.size.toLong())
             longs("audio_lens", longArrayOf(audio.size.toLong()), 1)
         }
@@ -55,7 +55,12 @@ internal class VisaiAttention private constructor(
             longs("tokens", prompt, 1, prompt.size.toLong())
             for (name in crossInputs) borrow(name, attention.tensor(name))
         }
-        var live = expand(initial, null)
+        var live = try {
+            expand(initial, null).also { check(it.isNotEmpty()) { "VISAI decoder returned no initial tokens." } }
+        } catch (error: Throwable) {
+            initial.closeAfterFailure(error)
+            throw error
+        }
         val complete = mutableListOf<Beam>()
         try {
             repeat(MAX_TOKENS) { position ->
@@ -83,7 +88,7 @@ internal class VisaiAttention private constructor(
                     val retained = live.map { it.cache }.toSet()
                     created.filterNot { it in retained }.forEach { it.close() }
                 } catch (error: Throwable) {
-                    created.forEach { it.close() }
+                    created.forEach { it.closeAfterFailure(error) }
                     live = emptyList()
                     throw error
                 } finally {
@@ -107,6 +112,7 @@ internal class VisaiAttention private constructor(
     companion object {
         private const val WIDTH = 4
         private const val MAX_TOKENS = 448
+        private val ENCODER_OUTPUTS = setOf("enc", "enc_lens")
 
         fun open(dir: File, language: String): VisaiAttention {
             val vocab = visaiVocab(dir)
@@ -114,7 +120,7 @@ internal class VisaiAttention private constructor(
             val promptNames = listOf("<|sot|>", "<|$language|>", "<|transcribe|>", "<|itn|>", "<|pnc|>",
                 "<|notimestamps|>", "<|nospeakerchange|>")
             val prompt = promptNames.mapNotNull { ids[it]?.jsonPrimitive?.long }.toLongArray()
-            val ort = NativeSpeechOrt()
+            val ort = NativeSpeechOrt(reduceWeightCopies = true)
             try {
                 return VisaiAttention(
                     ort, ort.session(dir, "encoder5.fp32.onnx"), ort.session(dir, "cross_kv3.fp32.onnx"),
@@ -123,7 +129,7 @@ internal class VisaiAttention private constructor(
                     prompt, vocab.getValue("eot").jsonPrimitive.long,
                 )
             } catch (error: Throwable) {
-                ort.close()
+                ort.closeAfterFailure(error)
                 throw error
             }
         }

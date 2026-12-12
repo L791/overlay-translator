@@ -1,6 +1,5 @@
 package com.gameocr.app.asr
 
-import android.app.ActivityManager
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
@@ -14,6 +13,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.coroutineContext
@@ -61,6 +61,7 @@ class CustomWhisperModels @Inject constructor(
 ) {
     private val root = File(context.filesDir, "asr/custom-whisper")
     private val lease = Semaphore(1)
+    internal val memoryGuard = AsrMemoryGuard(context)
 
     internal fun installed(settings: Settings, installer: AsrModelInstaller): Boolean? =
         settings.customWhisperId?.let { find(it) != null }
@@ -91,7 +92,7 @@ class CustomWhisperModels @Inject constructor(
                         copy(uri, dest, if (dest == staged.tokens) minOf(remaining, MAX_TOKEN_BYTES) else remaining)
                             .also { remaining -= it.bytes }
                     }
-                    checkMemory(records.sumOf { it.bytes })
+                    memoryGuard.check(null, records.sumOf { it.bytes })
                     val languages = WhisperProbe.validate(context, stage)
                     coroutineContext.ensureActive()
                     val model = CustomWhisperModel(id, modelName, languages, records)
@@ -135,18 +136,22 @@ class CustomWhisperModels @Inject constructor(
                 require(language == AsrLanguage.AUTO || language.code in model.languages) {
                     "${model.name} does not declare language ${language.code}."
                 }
-                checkMemory(model.bytes)
+                memoryGuard.check(null, model.bytes)
                 SpeechEngineFactory.createWhisper(WhisperFiles.fromDirectory(File(root, id)), language,
                     context.assets, sink, metrics, durations)
             } else {
                 val model = checkNotNull(AsrModelId.forSettings(settings.asrEngine, settings.asrWhisperVariant))
                 val dir = checkNotNull(installer.checkInstalled(model)) { "${model.displayName} files are missing or incomplete." }
-                checkMemory(model.totalBytes)
+                memoryGuard.check(model, model.totalBytes)
                 SpeechEngineFactory.create(model, dir, language, context.assets, sink, metrics, durations)
             }
             object : SpeechEngine by delegate {
+                private val closed = AtomicBoolean()
+
                 override fun close() {
-                    try { delegate.close() } finally { lease.release() }
+                    if (closed.compareAndSet(false, true)) {
+                        try { delegate.close() } finally { lease.release() }
+                    }
                 }
             }
         } catch (error: Throwable) {
@@ -163,15 +168,6 @@ class CustomWhisperModels @Inject constructor(
             val actual = WhisperFiles.fromDirectory(dir).all.map { it.length() }
             manifest.takeIf { it.id == id && actual.all { bytes -> bytes > 0 } && it.files.map { file -> file.bytes } == actual }
         }.getOrNull()
-    }
-
-    private fun checkMemory(bytes: Long) {
-        if (bytes < 300_000_000L) return
-        val info = ActivityManager.MemoryInfo()
-        context.getSystemService(ActivityManager::class.java).getMemoryInfo(info)
-        check(!info.lowMemory && info.availMem - info.threshold >= bytes * 3 + 256_000_000L) {
-            "Available RAM is too low for this model. Close other apps or select a smaller model."
-        }
     }
 
     private fun displayName(uri: Uri): String =

@@ -180,7 +180,7 @@ internal class SpeechSessionController(
             if (failure is CancellationException) throw failure
             Timber.e(failure, "[asr] engine load failed model=%s", model?.name)
             releaseEngine()
-            val detail = failure.message.orEmpty().take(240)
+            val detail = failure.message.orEmpty().take(700)
             if (detail.isEmpty()) {
                 failToIdle(R.string.asr_error_model_load_failed)
             } else {
@@ -253,8 +253,9 @@ internal class SpeechSessionController(
         if (state == SpeechBallState.IDLE && capture == null && engine == null) return
         nextGeneration()
         stopLoop()
-        capture?.release()
+        val releasedCapture = capture
         capture = null
+        runCatching { releasedCapture?.release() }.onFailure { Timber.w(it, "[asr] recorder release failed") }
         hintSettings = null
         hintSource.current = AsrRecognitionHints()
         releaseEngine()
@@ -414,10 +415,11 @@ internal class SpeechSessionController(
     private suspend fun releaseEngine() = withContext(inferenceThread) { releaseEngineOnInferenceThread() }
 
     private fun releaseEngineOnInferenceThread() {
-        runCatching { engine?.close() }.onFailure { Timber.w(it, "[asr] engine release failed") }
+        val released = engine
         engine = null
         engineKey = null
         engineModel = null
+        runCatching { released?.close() }.onFailure { Timber.w(it, "[asr] engine release failed") }
     }
 
     private fun logMetrics(reason: String) {

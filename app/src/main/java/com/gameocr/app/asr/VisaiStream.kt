@@ -113,7 +113,7 @@ internal class VisaiStream private constructor(
     companion object {
         fun open(dir: File): VisaiStream {
             val vocab = visaiVocab(dir)
-            val ort = NativeSpeechOrt()
+            val ort = NativeSpeechOrt(reduceWeightCopies = true)
             try {
                 return VisaiStream(
                     ort, ort.session(dir, "frontend.fp32.onnx"), ort.session(dir, "encoder_chunk_c5.fp32.onnx"),
@@ -121,7 +121,7 @@ internal class VisaiStream private constructor(
                     vocab.getValue("blank").jsonPrimitive.long,
                 )
             } catch (error: Throwable) {
-                ort.close()
+                ort.closeAfterFailure(error)
                 throw error
             }
         }
