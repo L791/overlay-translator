@@ -36,9 +36,9 @@
     <string name="speech_workspace_export">导出字幕</string>
     <string name="speech_workspace_previous">上一页</string>
     <string name="speech_workspace_next">下一页</string>
-    <string name="speech_workspace_fast_row">初译 · %1$s</string>
-    <string name="speech_workspace_refined_row">精译 · %1$s</string>
-    <string name="speech_workspace_suggestion_row">疑似识别修正 · %1$s</string>
+    <string name="speech_workspace_fast_row">初译：%1$s</string>
+    <string name="speech_workspace_refined_row">精译：%1$s</string>
+    <string name="speech_workspace_suggestion_row">疑似识别修正：%1$s</string>
     <string name="speech_workspace_uncertain">表达不确定</string>
     <string name="speech_glossary_export">导出当前词库条目</string>
     <string name="speech_workspace_hold">字幕停留时间（0–120 秒，0 表示一直显示）</string>

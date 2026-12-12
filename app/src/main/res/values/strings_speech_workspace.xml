@@ -36,9 +36,9 @@
     <string name="speech_workspace_export">Export subtitles</string>
     <string name="speech_workspace_previous">Previous page</string>
     <string name="speech_workspace_next">Next page</string>
-    <string name="speech_workspace_fast_row">Preliminary · %1$s</string>
-    <string name="speech_workspace_refined_row">Refined · %1$s</string>
-    <string name="speech_workspace_suggestion_row">Suggested source · %1$s</string>
+    <string name="speech_workspace_fast_row">Preliminary translation\n%1$s</string>
+    <string name="speech_workspace_refined_row">Refined translation\n%1$s</string>
+    <string name="speech_workspace_suggestion_row">Suggested source\n%1$s</string>
     <string name="speech_workspace_uncertain">Uncertain</string>
     <string name="speech_glossary_export">Export visible glossary entries</string>
     <string name="speech_workspace_hold">Hide after inactivity (0–120 s, 0 keeps subtitles visible)</string>

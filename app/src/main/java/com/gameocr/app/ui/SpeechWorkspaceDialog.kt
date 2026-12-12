@@ -267,7 +267,7 @@ private fun SpeechHistoryPane(model: SettingsViewModel, useGlossary: Boolean) {
             if (sessions.isEmpty()) Text(stringResource(R.string.speech_workspace_empty))
             else SettingsOptionDropdown(label = stringResource(R.string.speech_workspace_session),
                 value = session.orEmpty(), options = sessions.map { it.id }, optionEnabled = { !busy },
-                optionLabel = { id -> sessions.firstOrNull { it.id == id }?.let { "${date.format(Date(it.startedAt))} · ${it.count}" }.orEmpty() },
+                optionLabel = { id -> sessions.firstOrNull { it.id == id }?.let { "${date.format(Date(it.startedAt))} (${it.count})" }.orEmpty() },
                 onValueChange = { session = it; starts = listOf(0L); records = emptyList() })
             TextButton(onClick = { reload++ }, enabled = !busy) { Text(stringResource(R.string.speech_workspace_refresh)) }
             TextButton(onClick = { export(null) }, enabled = !busy) { Text(stringResource(R.string.speech_workspace_export_metrics)) }
