@@ -19,7 +19,7 @@ class MainScreenShareTest {
         )
 
         listOf(
-            Case("source repository", GITHUB_URL, "/L791/overlay-translator"),
+            Case("Thai source branch", GITHUB_URL, "/L791/overlay-translator/tree/thai-live-asr"),
             Case(
                 "latest release",
                 UpdateChecker.RELEASE_PAGE_URL,
