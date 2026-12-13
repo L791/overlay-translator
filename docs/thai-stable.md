@@ -37,9 +37,9 @@
 
 ```sh
 bash gradlew --no-configuration-cache -PthaiUpdate=true :app:testStableUnitTest :app:assembleStable
-bash tools/verify-thai-apk.sh app/build/outputs/apk/stable/app-stable.apk v0.4.8-thai.8
+bash tools/verify-thai-apk.sh app/build/outputs/apk/stable/app-stable.apk v0.4.8-thai.9
 ```
 
-每个正式版本应在带有发布工作流的提交上使用与版本名一致的 v 前缀标签。发布校验要求完整历史标签，以 .7 的 28 为下限，并比较其他泰语标签的版本码。请勿分发 debug 或上游 release 变体。发布文件名为 `ScreenTranslator-<版本名>-arm64.apk`。应用只检查 L791/overlay-translator 的最新正式发布与精确匹配的文件名，用户仍需在系统界面确认安装。
+每个正式版本应在带有发布工作流的提交上使用与版本名一致的 v 前缀标签。发布校验要求完整历史标签，以 .8 的 29 为下限，并比较其他泰语标签的版本码。请勿分发 debug 或上游 release 变体。发布文件名为 `ScreenTranslator-<版本名>-arm64.apk`。应用只检查 L791/overlay-translator 的最新正式发布与精确匹配的文件名，用户仍需在系统界面确认安装。
 
 如果使用 GitHub Actions，先为受保护的 thai-stable 环境配置原密钥的 THAI_STABLE_P12_BASE64 和密码 THAI_STABLE_PASSWORD，并限制可发布的标签与审批人。缺少原签名、校验或测试失败时停止。也可在受信任的本地环境签名、验包后单独发布。不要提交私钥、密码或配置密钥。

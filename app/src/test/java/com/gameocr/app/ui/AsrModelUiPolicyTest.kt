@@ -75,7 +75,7 @@ class AsrModelUiPolicyTest {
         assertFalse(speech.contains("cancelModelDownload("))
         val deleteButton = speech.substringBefore(") { Text(stringResource(R.string.settings_paddle_btn_delete)) }")
             .substringAfterLast("OutlinedButton(")
-        assertFalse(deleteButton.contains("enabled ="))
+        assertTrue(deleteButton.contains("enabled = !AsrModelUiPolicy.isBusy(modelState)"))
         assertTrue(deleteButton.contains("confirmDelete = true"))
         assertTrue(speech.contains("R.string.settings_model_delete_confirm_message"))
         assertTrue(speech.contains("R.string.settings_paddle_btn_delete"))

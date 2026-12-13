@@ -19,8 +19,8 @@ signature=$("$tools/apksigner" verify --verbose --print-certs "$apk")
 cert=$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' <<<"$signature")
 [[ "$cert" == "$(cat tools/thai-update-cert.sha256)" ]] || { echo "Incorrect certificate" >&2; exit 1; }
 "$tools/zipalign" -c 4 "$apk"
-# .7 was delivered directly before tags were introduced. CI checks out all prior tags.
-floor=28
+# .8 was delivered directly before tags were introduced. CI checks out all prior tags.
+floor=29
 while IFS= read -r previous; do
     [[ "$previous" == "$tag" ]] && continue
     prev=$(git show "$previous:app/build.gradle.kts" | sed -n 's/^[[:space:]]*versionCode = \([0-9]*\)$/\1/p')
